@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Xenogenesis"
-config/version="0.1.0-alpha"
+config/version="0.2.0-alpha"
 run/main_scene="res://scenes/level.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 

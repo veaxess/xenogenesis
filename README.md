@@ -2,7 +2,7 @@
 
 Single-player, top-down 2D survival horror on an alien planet. Explore the remains of a human expedition, conserve flashlight power and learn how a light-sensitive predator hunts.
 
-**0.1.0-alpha** is a playable survival prototype. Construction, electrical networks and industrial automation are [planned](ROADMAP.md), not yet playable.
+**0.2.0-alpha** is a playable survival prototype. Construction, electrical networks and industrial automation are [planned](ROADMAP.md), not yet playable.
 
 ## Run
 
@@ -20,7 +20,7 @@ Use **Godot 4.8 stable**, standard edition, with the Compatibility renderer. Imp
 
 Hold the beam on the Stalker to drive it back. If its frill opens and flashes orange, sidestep. Yellow cells restore flashlight power.
 
-The single manual save and survival record live in Godot's `user://` directory. On first launch, missing `expedition.save` and `scores.cfg` files are copied from the sibling `Lights Out` directory if available. Existing Xenogenesis files are never intentionally replaced by migration. Death does not erase the manual save.
+The single manual save and survival record live in Godot's `user://` directory. On first launch, missing `expedition.save` and `scores.cfg` files are copied from the sibling `Lights Out` directory if available. Existing Xenogenesis files are never intentionally replaced by migration. Death does not erase the manual save. Version 0.2 loads 0.1 expeditions in memory. Saving again writes the new format, so keep a copy if you plan to return to 0.1.
 
 ## Development
 

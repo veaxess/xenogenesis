@@ -4,11 +4,12 @@ Use Godot 4.8 stable and keep the project playable without a native build. Discu
 
 ## Layout
 
-- `scenes/level.tscn` and `src/game.gd`: scene composition, simulation loop, Stalker decisions and drawing.
-- `src/ai/`: perception, memory and pacing. Director hints are not proof of player location.
+- `scenes/level.tscn` and `src/game.gd`: scene composition, simulation clock, player input and encounter coordination.
+- `src/aliens/`: creature-specific decisions, combat and drawing. Keep each actor's position and orientation on its own node.
+- `src/ai/`: per-creature senses, memory and navigation, plus the shared pacing director. Director hints are not proof of player location.
 - `src/world/`: seeded terrain, navigation, collisions and rendering.
 - `src/player/`, `src/audio/`, `src/ui/`: explorer, synthesized sound and HUD.
-- `src/persistence/`: manual save schema and migration.
+- `src/persistence/`: `expedition.gd` owns the current save schema; `legacy.gd` imports older files and upgrades earlier schemas in memory. Preserve saved behavior IDs.
 - `shaders/`: flashlight and visibility.
 - `tests/check.gd`: headless regression suite.
 

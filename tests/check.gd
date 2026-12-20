@@ -61,100 +61,106 @@ func check():
 	assert(not game.world.walkable(Vector2.ZERO,14))
 	assert(not game.world.clear_path(game.player,Vector2.ZERO))
 	var origin = game.player
-	assert(game.behavior == game.PATROL and game.destination.distance_to(origin)>100)
-	assert(not game.senses.last_known.is_finite())
+	var second = preload('res://src/aliens/stalker.gd').new()
+	second.setup(game.world,game.director,game.explorer,origin,origin+Vector2.RIGHT*96)
+	second.senses.remember(origin)
+	assert(second.navigation != game.stalker.navigation)
+	assert(second.senses != game.stalker.senses and not game.stalker.senses.last_known.is_finite())
+	second.free()
+	assert(game.stalker.behavior == game.stalker.PATROL and game.stalker.destination.distance_to(origin)>100)
+	assert(not game.stalker.senses.last_known.is_finite())
 	var director = preload('res://src/ai/director.gd').new()
 	director.tick(7,100,true)
 	assert(director.cooldown > 0 and not director.suggest(game.world,origin).is_finite())
 	director.tick(9,600,false)
 	assert(director.suggest(game.world,origin).distance_to(origin)>100)
 	game.light_on = false
-	game.stalker = origin+Vector2(180,0)
-	game.stalker_angle = 0
-	game.destination = origin+Vector2(192,0)
+	game.stalker.position = origin+Vector2(180,0)
+	game.stalker.facing = 0
+	game.stalker.destination = origin+Vector2(192,0)
 	game.chase(.016)
-	assert(not game.senses.confirmed)
-	assert(not game.senses.hear_step(game.world,game.stalker,origin,World.GRASS))
+	assert(not game.stalker.senses.confirmed)
+	assert(not game.stalker.senses.hear_step(game.world,game.stalker.position,origin,World.GRASS))
 	game.chase(.016,Vector2.ZERO,World.CERAMIC)
-	assert(game.behavior == game.INVESTIGATE and game.destination == origin)
-	assert(not game.senses.confirmed)
-	game.stalker_angle = PI
+	assert(game.stalker.behavior == game.stalker.INVESTIGATE and game.stalker.destination == origin)
+	assert(not game.stalker.senses.confirmed)
+	game.stalker.facing = PI
 	for i in 12:
 		game.chase(1.0/60)
-	assert(game.behavior == game.INVESTIGATE)
+	assert(game.stalker.behavior == game.stalker.INVESTIGATE)
 	game.light_on = true
 	game.aim = Vector2.LEFT
 	for i in 12:
 		game.chase(1.0/60)
-	assert(game.behavior == game.HUNT and game.senses.last_known == origin)
+	assert(game.stalker.behavior == game.stalker.HUNT and game.stalker.senses.last_known == origin)
 	var wall = game.world.index(World.START+Vector2i.RIGHT*2)
 	game.world.walls[wall] = 255
 	game.world.grid.set_point_solid(World.START+Vector2i.RIGHT*2)
 	game.player += Vector2(0,48)
-	game.aim = game.player.direction_to(game.stalker)
+	game.aim = game.player.direction_to(game.stalker.position)
 	for i in 6:
 		game.chase(1.0/60)
-	assert(not game.senses.confirmed and game.behavior == game.SEARCH)
-	assert(game.destination == origin and game.exposure == 0)
-	game.senses.observe(7,Vector2.ZERO,0,false,false,false)
-	assert(not game.senses.last_known.is_finite())
+	assert(not game.stalker.senses.confirmed and game.stalker.behavior == game.stalker.SEARCH)
+	assert(game.stalker.destination == origin and game.stalker.exposure == 0)
+	game.stalker.senses.observe(7,Vector2.ZERO,0,false,false,false)
+	assert(not game.stalker.senses.last_known.is_finite())
 	game.player = origin
 	game.aim = Vector2.RIGHT
-	game.stalker = game.player+Vector2(61.75,0)
-	game.backpedal(1.0/60)
-	assert(game.stalker.y != game.player.y and game.world.walkable(game.stalker,10))
+	game.stalker.position = game.player+Vector2(61.75,0)
+	game.stalker.backpedal(1.0/60,game.player)
+	assert(game.stalker.position.y != game.player.y and game.world.walkable(game.stalker.position,10))
 	game.world.walls[wall] = 0
 	game.world.grid.set_point_solid(World.START+Vector2i.RIGHT*2,false)
-	game.stalker = game.player+Vector2(84,0)
-	var initial = game.stalker
+	game.stalker.position = game.player+Vector2(84,0)
+	var initial = game.stalker.position
 	for i in 12:
 		game.chase(1.0/60)
-	assert(game.stalker.distance_to(game.player)>84 and game.behavior==game.HUNT)
+	assert(game.stalker.position.distance_to(game.player)>84 and game.stalker.behavior==game.stalker.HUNT)
 	game.light_on = false
 	for i in 8:
 		game.chase(1.0/60)
-	assert(game.exposure == 0 and game.behavior==game.HUNT)
+	assert(game.stalker.exposure == 0 and game.stalker.behavior==game.stalker.HUNT)
 	game.light_on = true
-	game.stalker = initial
+	game.stalker.position = initial
 	for i in 45:
-		game.aim = game.player.direction_to(game.stalker)
+		game.aim = game.player.direction_to(game.stalker.position)
 		game.chase(1.0/60)
-	assert(game.behavior==game.RETREAT)
-	audio.update_stalker(.016,game,initial,game.HUNT)
-	assert(audio.voice.stream == audio.cry and audio.voice.global_position == game.stalker)
+	assert(game.stalker.behavior==game.stalker.RETREAT)
+	audio.update_stalker(.016,game,initial,game.stalker.HUNT)
+	assert(audio.voice.stream == audio.cry and audio.voice.global_position == game.stalker.position)
 	assert(audio.claws.playing)
 	game.light_on = false
 	var prowled = false
 	for i in 720:
-		var previous = game.stalker
+		var previous = game.stalker.position
 		game.chase(1.0/60)
-		assert(previous.distance_to(game.stalker)<=218.0/60+.001)
-		assert(game.world.walkable(game.stalker,10))
-		if game.behavior == game.PROWL:
+		assert(previous.distance_to(game.stalker.position)<=218.0/60+.001)
+		assert(game.world.walkable(game.stalker.position,10))
+		if game.stalker.behavior == game.stalker.PROWL:
 			prowled = true
-		if game.behavior == game.PATROL or game.behavior == game.HUNT:
+		if game.stalker.behavior == game.stalker.PATROL or game.stalker.behavior == game.stalker.HUNT:
 			break
-	assert(prowled and (game.behavior == game.PATROL or game.senses.confirmed))
+	assert(prowled and (game.stalker.behavior == game.stalker.PATROL or game.stalker.senses.confirmed))
 	# Follow it through the beam, then dodge the committed strike.
 	game.light_on = true
 	game.player = game.world.center(World.START)-Vector2(144,0)
-	game.stalker = game.player+Vector2(160,0)
+	game.stalker.position = game.player+Vector2(160,0)
 	game.aim = Vector2.RIGHT
 	for i in 55:
 		var step = Vector2.RIGHT*156/60
 		game.player += step
 		game.chase(1.0/60,step)
-		if game.behavior == game.BRACE:
+		if game.stalker.behavior == game.stalker.BRACE:
 			break
-	assert(game.behavior == game.BRACE)
-	var locked = game.lunge_dir
+	assert(game.stalker.behavior == game.stalker.BRACE)
+	var locked = game.stalker.lunge_dir
 	for i in 38:
 		game.player += Vector2.DOWN*156/60
 		game.chase(1.0/60,Vector2.DOWN*156/60)
-	assert(game.behavior == game.LUNGE and game.lunge_dir == locked)
+	assert(game.stalker.behavior == game.stalker.LUNGE and game.stalker.lunge_dir == locked)
 	for i in 45:
 		game.chase(1.0/60)
-	assert(game.state == game.RUNNING and game.stalker.x < game.player.x)
+	assert(game.state == game.RUNNING and game.stalker.position.x < game.player.x)
 	var count = game.cells.size()
 	game.charge = 0
 	game.player = game.cells[0]
@@ -176,9 +182,9 @@ func check():
 	assert(not game.light_on)
 	var suit = game.explorer
 	assert(suit.speed(true,true) == suit.CROUCH)
-	assert(not game.senses.hear_step(game.world,origin,origin+Vector2(120,0),World.CERAMIC,suit.noise()))
+	assert(not game.stalker.senses.hear_step(game.world,origin,origin+Vector2(120,0),World.CERAMIC,suit.noise()))
 	assert(suit.speed(false,true) == suit.SPRINT)
-	assert(game.senses.hear_step(game.world,origin,origin+Vector2(200,0),World.GRASS,suit.noise()))
+	assert(game.stalker.senses.hear_step(game.world,origin,origin+Vector2(200,0),World.GRASS,suit.noise()))
 	suit.tick(.1,0,false)
 	assert(suit.stamina == 100 and not suit.sprinting)
 	suit.speed(false,true)
@@ -188,10 +194,10 @@ func check():
 	suit.tick(2.0,0,false)
 	assert(not suit.exhausted and suit.stamina>=30)
 	game.player = origin
-	game.stalker = origin+Vector2(20,0)
-	game.behavior = game.HUNT
+	game.stalker.position = origin+Vector2(20,0)
+	game.stalker.behavior = game.stalker.HUNT
 	game.chase(.016)
-	assert(game.state == game.RUNNING and suit.health == 72 and game.behavior == game.RETREAT)
+	assert(game.state == game.RUNNING and suit.health == 72 and game.stalker.behavior == game.stalker.RETREAT)
 	assert(not suit.hit(true) and suit.speed(false,false)<suit.WALK)
 	suit.tick(.5,0,true)
 	assert(suit.bleeding>0 and suit.patch>0 and suit.health<72)
@@ -200,12 +206,30 @@ func check():
 	var path = 'user://test-%d.save' % Time.get_ticks_usec()
 	var saved_seed = game.world.world_seed
 	var saved_health = suit.health
-	var saved_enemy = game.stalker
+	var saved_enemy = game.stalker.position
+	var saved_facing = game.stalker.facing
+	var saved_memory = game.stalker.senses.last_known
 	var saved_cells = game.cells.duplicate()
 	var saved_rng = game.world.rng.state
 	assert(game.Expedition.save(game,path)==OK)
+	game.stalker.facing = -2.0
+	game.stalker.senses.last_known = Vector2.INF
+	assert(game.Expedition.restore(game,path))
+	assert(game.stalker.facing == saved_facing and game.stalker.senses.last_known == saved_memory)
+	assert(game.stalker.navigation.world == game.world and game.stalker.director == game.director)
+
+	# Recreate the 0.1 wire format before testing the old directory import.
+	var data = FileAccess.open(path,FileAccess.READ).get_var()
+	assert(data.version == 2)
+	data.version = 1
+	data.level.stalker = data.stalker.position
+	data.level.stalker_angle = data.stalker.facing
+	for key in ['behavior','phase_left','destination','flank','exposure','pursuit','lunge_dir','scan_left']:
+		data.level[key] = data.stalker[key]
+	data.erase('stalker')
+	FileAccess.open(path,FileAccess.WRITE).store_var(data)
 	game.world.rng.seed = 0
-	game.stalker = Vector2.ZERO
+	game.stalker.position = Vector2.ZERO
 	suit.health = 100
 	var sandbox = ProjectSettings.globalize_path(path+'.migration')
 	var old_dir = sandbox.path_join('Lights Out')
@@ -218,6 +242,8 @@ func check():
 	game.Expedition.import_legacy_saves(new_dir)
 	assert(FileAccess.file_exists(original) and FileAccess.file_exists(migrated))
 	var restored = game.Expedition.restore(game,migrated)
+	assert(FileAccess.open(migrated,FileAccess.READ).get_var().version == 1)
+	assert(game.stalker.facing == saved_facing and game.stalker.senses.last_known == saved_memory)
 	var score = ConfigFile.new()
 	score.set_value('score','best',10)
 	score.save(old_dir.path_join('scores.cfg'))
@@ -233,7 +259,7 @@ func check():
 		DirAccess.remove_absolute(folder)
 	DirAccess.remove_absolute(sandbox)
 	assert(restored and game.world.world_seed == saved_seed and game.world.rng.state == saved_rng)
-	assert(game.stalker == saved_enemy and game.cells == saved_cells and game.behavior == game.RETREAT)
+	assert(game.stalker.position == saved_enemy and game.cells == saved_cells and game.stalker.behavior == game.stalker.RETREAT)
 	assert(suit.health == saved_health and suit.bleeding > 0)
 	suit.tick(2.5,0,true)
 	assert(suit.bleeding == 0 and suit.limp == 0 and suit.health>saved_health)
@@ -247,5 +273,5 @@ func check():
 	assert(game.state==game.PAUSED and game.elapsed==paused_time)
 	game._unhandled_input(pause)
 	assert(game.state==game.RUNNING)
-	print('Explorer, injuries, stealth, pause and save round trip passed')
+	print('Explorer, stealth, Stalker isolation, pause and v1/v2 saves passed')
 	return true

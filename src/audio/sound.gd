@@ -45,19 +45,19 @@ func update_steps(distance: float, ground: int, noise := 1.0) -> bool:
 	return false
 
 func update_stalker(dt: float, game, previous: Vector2, old_behavior: int):
-	var distance = game.stalker.distance_to(game.player)
-	var muffled = distance < voice.max_distance and not game.world.clear_path(game.player,game.stalker)
+	var distance = game.stalker.position.distance_to(game.player)
+	var muffled = distance < voice.max_distance and not game.world.clear_path(game.player,game.stalker.position)
 	for source in [claws,voice]:
-		source.global_position = game.stalker
+		source.global_position = game.stalker.position
 		source.volume_db = -7 if muffled else 0
-	monster_stride += previous.distance_to(game.stalker)
+	monster_stride += previous.distance_to(game.stalker.position)
 	if monster_stride >= 42:
 		monster_stride -= 42
 		claws.pitch_scale = rng.randf_range(.56,.69)
 		claws.play()
 	breath_delay -= dt
-	var recoiling = game.behavior == game.RETREAT and old_behavior != game.RETREAT
-	var warning = game.behavior == game.BRACE and old_behavior != game.BRACE
+	var recoiling = game.stalker.behavior == game.stalker.RETREAT and old_behavior != game.stalker.RETREAT
+	var warning = game.stalker.behavior == game.stalker.BRACE and old_behavior != game.stalker.BRACE
 	if warning or recoiling or game.state == game.DEAD or (distance < 510 and breath_delay <= 0):
 		voice.stream = cry if recoiling else growl
 		voice.pitch_scale = 1.45 if warning else rng.randf_range(.89,1.06)

@@ -4,7 +4,21 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            archive: linux.x86_64.zip
+            binary: Godot_v4.8-stable_linux.x86_64
+            sha256: df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893
+          - os: windows-latest
+            archive: win64.exe.zip
+            binary: Godot_v4.8-stable_win64_console.exe
+            sha256: a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -12,10 +26,11 @@ jobs:
           persist-credentials: false
       - name: Install Godot 4.8 stable
         run: |
-          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
-          echo 'df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  /tmp/godot.zip' | sha256sum --check
-          unzip /tmp/godot.zip -d /tmp
+          mkdir -p .godot/engine
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_${{ matrix.archive }} -o .godot/engine.zip
+          echo '${{ matrix.sha256 }}  .godot/engine.zip' | sha256sum --check
+          unzip .godot/engine.zip -d .godot/engine
       - name: Import and run checks
         run: |
-          /tmp/Godot_v4.8-stable_linux.x86_64 --headless --import
-          /tmp/Godot_v4.8-stable_linux.x86_64 --headless --script tests/check.gd
+          .godot/engine/${{ matrix.binary }} --headless --import
+          .godot/engine/${{ matrix.binary }} --headless --script tests/check.gd
