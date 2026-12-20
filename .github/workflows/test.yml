@@ -29,7 +29,13 @@ jobs:
           mkdir -p .godot/engine
           curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_${{ matrix.archive }} -o .godot/engine.zip
           echo '${{ matrix.sha256 }}  .godot/engine.zip' | sha256sum --check
-          unzip .godot/engine.zip -d .godot/engine
+      - name: Extract Godot on Linux
+        if: runner.os == 'Linux'
+        run: unzip .godot/engine.zip -d .godot/engine
+      - name: Extract Godot on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Expand-Archive -Path .godot/engine.zip -DestinationPath .godot/engine
       - name: Import and run checks
         run: |
           .godot/engine/${{ matrix.binary }} --headless --import
