@@ -1,0 +1,21 @@
+name: Godot tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Godot 4.8 stable
+        run: |
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+          echo 'df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  /tmp/godot.zip' | sha256sum --check
+          unzip /tmp/godot.zip -d /tmp
+      - name: Import and run checks
+        run: |
+          /tmp/Godot_v4.8-stable_linux.x86_64 --headless --import
+          /tmp/Godot_v4.8-stable_linux.x86_64 --headless --script tests/check.gd
