@@ -9,7 +9,8 @@ const CELL_RESPAWN = 90.0
 var world: World
 
 const Expedition = preload('res://src/persistence/expedition.gd')
-enum { TITLE, RUNNING, DEAD, PAUSED }
+const Inventory = preload('res://src/player/inventory.gd')
+enum { TITLE, RUNNING, DEAD, PAUSED, PACK }
 var save_available := false
 var save_message := ''
 @onready var explorer = $Explorer
@@ -20,16 +21,19 @@ const DAY_SECONDS = 360.0
 const SALVAGE_TIME = 2.0
 const NO_TARGET = Vector2i(-1,-1)
 const WRECKS = {
-	World.RELAY: {'label':'Solar bank','scrap':5},
-	World.HATCH: {'label':'Hatch','scrap':3},
-	World.SURVEY_SIGN: {'label':'Survey sign','scrap':1},
+	World.RELAY: {'label':'Solar bank','loot':{'metal':2,'wire':2,'board':1,'glass':1}},
+	World.HATCH: {'label':'Hatch','loot':{'metal':3,'polymer':2}},
+	World.SURVEY_SIGN: {'label':'Survey sign','loot':{'metal':1}},
 }
 var legacy_map := false
 var salvaged := {}
-var scrap := 0
+var inventory := Inventory.new()
+var cursor := 0
+var selected := -1
+var pack_full := false
 var nearby_wreck := NO_TARGET
 var salvage_progress := 0.0
-var last_yield := 0
+var feedback := ''
 var pickup_until := 0.0
 var cells: Array[Vector2] = []
 var charge := CAPACITY
@@ -68,7 +72,10 @@ func setup_world(world_seed: int):
 	salvage_progress = 0.0
 	pickup_until = 0.0
 	salvaged = {}
-	scrap = 0
+	inventory = Inventory.new()
+	cursor = 0
+	selected = -1
+	pack_full = false
 	cells = world.batteries.duplicate()
 	$Landscape.world = world
 	$Landscape.follow(player)
@@ -82,6 +89,26 @@ func setup_world(world_seed: int):
 func _unhandled_input(event):
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
+	if state == PACK:
+		pack_input(event.keycode)
+		return
+	if state == RUNNING:
+		if event.keycode == KEY_TAB or KEY_1 <= event.keycode and event.keycode <= KEY_5:
+			state = PACK
+			salvage_progress = 0
+			if event.keycode != KEY_TAB:
+				cursor = event.keycode-KEY_1
+			return
+		if event.keycode == KEY_R:
+			var tile = world.tile(player)
+			if inventory.caches.has(tile):
+				var loot = inventory.retrieve(tile)
+				feedback = 'No stack fits   /   Tab to manage pack' if loot.is_empty() else 'Recovered   /   '+Inventory.describe(loot)
+				pickup_until = elapsed+1.5
+				if not loot.is_empty():
+					sound.play()
+				refresh_capacity()
+			return
 	if event.keycode == KEY_ESCAPE and state in [RUNNING,PAUSED]:
 		state = PAUSED if state == RUNNING else RUNNING
 		save_message = ''
@@ -106,6 +133,36 @@ func _unhandled_input(event):
 			state = RUNNING
 	if state == RUNNING and charge > 0 and event.keycode == KEY_F:
 		light_on = not light_on
+
+func pack_input(key: Key):
+	var width = Inventory.COLUMNS
+	var count = inventory.slots.size()
+	match key:
+		KEY_TAB, KEY_ESCAPE:
+			if key == KEY_TAB or selected == -1:
+				state = RUNNING
+				refresh_capacity()
+			selected = -1
+		KEY_LEFT, KEY_A: cursor = posmod(cursor-1,count)
+		KEY_RIGHT, KEY_D: cursor = (cursor+1)%count
+		KEY_UP, KEY_W: cursor = posmod(cursor-width,count)
+		KEY_DOWN, KEY_S: cursor = (cursor+width)%count
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: cursor = key-KEY_1
+		KEY_ENTER, KEY_SPACE:
+			if selected >= 0:
+				inventory.move_stack(selected,cursor)
+				selected = -1
+			elif not inventory.slots[cursor].is_empty():
+				selected = cursor
+		KEY_X:
+			if selected == -1 and not inventory.slots[cursor].is_empty():
+				inventory.drop(cursor,world.tile(player))
+				pickup_until = 0.0
+
+func refresh_capacity():
+	pack_full = nearby_wreck != NO_TARGET and not inventory.add(WRECKS[world.props[nearby_wreck]].loot,true)
+	if pack_full:
+		salvage_progress = 0
 
 func _process(_delta):
 	$Landscape.follow(player)
@@ -187,16 +244,22 @@ func salvage(dt: float, working: bool):
 			if distance < reach and world.clear_path(player,point):
 				closest = id
 				reach = distance
-	if closest != nearby_wreck or not working:
+	if not working:
 		salvage_progress = 0
-	nearby_wreck = closest
-	if closest == NO_TARGET or not working:
+	if nearby_wreck != closest:
+		salvage_progress = 0
+		nearby_wreck = closest
+		refresh_capacity()
+	if closest == NO_TARGET or not working or pack_full:
 		return
 	salvage_progress += dt
 	if salvage_progress < SALVAGE_TIME:
 		return
-	last_yield = WRECKS[world.props[closest]].scrap
-	scrap += last_yield
+	var loot = WRECKS[world.props[closest]].loot
+	if not inventory.add(loot):
+		refresh_capacity()
+		return
+	feedback = 'Recovered   /   '+Inventory.describe(loot)
 	pickup_until = elapsed+1.5
 	salvaged[closest] = true
 	world.props.erase(closest)
@@ -215,6 +278,13 @@ func finish_run():
 
 func _draw():
 	# Draw world markers before the darkness pass so they cannot reveal hidden objects.
+	for tile in inventory.caches:
+		var point = world.center(tile)
+		if player.distance_to(point) < 620:
+			draw_rect(Rect2(point-Vector2(15,11),Vector2(30,22)),Color('171c20'))
+			draw_rect(Rect2(point-Vector2(12,8),Vector2(24,16)),Color('568877'))
+			for x in [-8,6]:
+				draw_rect(Rect2(point+Vector2(x,-10),Vector2(3,20)),Color('b7efd2'))
 	for p in cells:
 		if player.distance_to(p)>620:
 			continue

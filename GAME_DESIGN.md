@@ -7,7 +7,7 @@ The last human on the planet is a field engineer. The suit still works. The grid
 - A continuous, seeded, finite world. Cross open mineral basins and broken industrial sites without loading screens or combat gates.
 - No wildlife, vegetation, hostile creatures or other people in this build. Isolation comes from distance, silence and the scale of the abandoned infrastructure.
 - Daylight is the best time to explore. Dusk gives warning; at night, navigate by flashlight and the grid coordinates on your suit.
-- The old infrastructure is beyond repair. Dismantle solar banks, hatches and survey signs for scrap. The expedition remembers the scrap total, stripped sites and local clock. Only loose cells replenish flashlight power.
+- The old infrastructure is beyond repair. Dismantle solar banks, hatches and survey signs for metal, wire, electronics, glass and polymer. Limited pack space and weight make the return trip matter. Leave material caches in the world for later trips. The expedition remembers pack layout, caches, stripped sites and local clock. Only loose cells replenish flashlight power.
 
 ## Art and sound
 

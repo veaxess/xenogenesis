@@ -1,5 +1,6 @@
 extends Node2D
 
+const Inventory = preload('res://src/player/inventory.gd')
 const PAPER = Color('f6e8c6')
 const GOLD = Color('ffca61')
 const RED = Color('ff7356')
@@ -14,7 +15,82 @@ func meter(x: int, label: String, value: float, color: Color):
 	draw_rect(Rect2(x+78,16,110,9),Color('403c33'))
 	draw_rect(Rect2(x+78,16,1.1*value,9),color)
 
+func icon(id: String, point: Vector2, scale_factor := 1.0):
+	draw_set_transform(point,0,Vector2.ONE*scale_factor)
+	match id:
+		'metal':
+			for i in 3:
+				var p = Vector2(-17+i*3,6-i*9)
+				draw_rect(Rect2(p,Vector2(28,10)),Color('646c72'))
+				draw_rect(Rect2(p,Vector2(28,6)),Color('c6c9c4'))
+				draw_circle(p+Vector2(23,3),2,Color('363c42'))
+		'wire':
+			for i in 4:
+				draw_arc(Vector2(i*2-3,i-2),12,0,TAU,24,Color('e08447') if i%2 else Color('9d4d31'),3)
+			draw_line(Vector2(3,11),Vector2(18,16),GOLD,2)
+		'board':
+			draw_rect(Rect2(-17,-13,34,26),Color('498674'))
+			for i in 5:
+				draw_rect(Rect2(-12+i*5,8,3,6),GOLD)
+			draw_rect(Rect2(-12,-9,14,13),Color('22292d'))
+			for i in 3:
+				draw_rect(Rect2(6,-9+i*5,7,3),MINT)
+		'glass':
+			draw_colored_polygon(PackedVector2Array([Vector2(-16,9),Vector2(2,-16),Vector2(16,-8),Vector2(7,15)]),Color('76adca'))
+			draw_line(Vector2(-11,8),Vector2(3,-11),Color('deffff'),3)
+		'polymer':
+			for i in 3:
+				draw_circle(Vector2(i*3-3,5-i*5),12,Color('7d6393') if i<2 else Color('c6a4da'),false,5)
+	draw_set_transform(Vector2.ZERO)
+
+func draw_pack():
+	var slots = game.inventory.slots
+	var grams = Inventory.mass(slots)
+	var ratio = float(grams)/Inventory.LIMIT
+	var accent = GOLD if ratio >= .8 else MINT
+	draw_rect(Rect2(0,0,1152,648),Color('080908b8'))
+	draw_rect(Rect2(148,82,856,484),Color('151614fa'))
+	draw_rect(Rect2(148,82,856,3),GOLD)
+	text_at(180,131,'FIELD PACK',26,PAPER)
+	text_at(180,159,'ENGINEER   /   PERSONAL CARGO',13,MINT)
+	text_at(682,128,'LOAD     %.2f / %d kg' % [grams/1000.0,Inventory.LIMIT/1000],17,accent)
+	draw_rect(Rect2(682,145,288,6),Color('403c33'))
+	draw_rect(Rect2(682,145,288*ratio,6),accent)
+	for i in slots.size():
+		var pos = Vector2(180+i%Inventory.COLUMNS*94,184+i/Inventory.COLUMNS*94)
+		var rect = Rect2(pos,Vector2(86,86))
+		draw_rect(rect,Color('39352a') if game.cursor == i else Color('222522'))
+		var border = GOLD if game.cursor == i else Color('393c35')
+		draw_rect(rect,MINT if game.selected == i else border,false,2)
+		if i < Inventory.COLUMNS:
+			text_at(pos.x+7,pos.y+17,str(i+1),12,GOLD)
+		if not slots[i].is_empty():
+			icon(slots[i].id,pos+Vector2(43,39))
+			text_at(pos.x+54,pos.y+77,'×%d' % slots[i].qty,14)
+	var item = slots[game.cursor]
+	text_at(682,207,'SLOT  %02d    /    %02d' % [game.cursor+1,slots.size()],14,GOLD)
+	if not item.is_empty():
+		var spec = Inventory.ITEMS[item.id]
+		icon(item.id,Vector2(726,274),2.2)
+		text_at(682,353,spec.label,24)
+		text_at(682,382,spec.note,16)
+		text_at(682,420,'Stack   %d / %d      •      %d g each' % [item.qty,spec.stack,spec.grams],15,MINT)
+		text_at(682,449,'Total   %.2f kg' % (item.qty*spec.grams/1000.0),15)
+	else:
+		text_at(682,271,'Empty slot',22)
+		text_at(682,303,'Salvage wrecks with E.',16,MINT)
+	draw_line(Vector2(180,478),Vector2(970,478),Color('44463d'))
+	if game.selected >= 0:
+		text_at(180,510,'Moving slot %02d     /     Enter  place, merge or swap     /     Esc  cancel' % (game.selected+1),16,MINT)
+	else:
+		text_at(180,510,'Arrows  navigate     /     1–5  quick slots     /     Enter  move     /     X  drop stack     /     Tab  close',16)
+	var pile = game.inventory.caches.get(game.world.tile(game.player),[])
+	text_at(180,541,'ON GROUND   /   %d     •     Close pack and press R to recover a stack.' % pile.size(),14,MINT)
+
 func _draw():
+	if game.state == game.PACK:
+		draw_pack()
+		return
 	if game.state == game.RUNNING:
 		var suit = game.explorer
 		draw_rect(Rect2(0,0,1152,40),Color('100f0dfa'))
@@ -29,23 +105,29 @@ func _draw():
 		var minutes = floori(game.local_hours()*60)
 		text_at(874,26,'DAY %02d    %02d:%02d     ESC  PAUSE' % [1+minutes/1440,(minutes/60)%24,minutes%60],15)
 		var tile = game.world.tile(game.player)-game.world.start_tile
-		draw_rect(Rect2(12,50,224,27),Color('100f0dcf'))
-		text_at(22,69,'GRID  %+04d  %+04d   /   SCRAP  %d' % [tile.x,tile.y,game.scrap],13,PAPER)
+		draw_rect(Rect2(12,50,300,27),Color('100f0dcf'))
+		text_at(22,69,'GRID  %+04d  %+04d   /   TAB  PACK   %.2f / %d kg' % [tile.x,tile.y,Inventory.mass(game.inventory.slots)/1000.0,Inventory.LIMIT/1000],13,PAPER)
 		draw_rect(Rect2(1052,50,88,27),Color('100f0dcf'))
 		text_at(1052,69,'%d FPS' % Engine.get_frames_per_second(),13,MINT,88)
 		var status = ''
-		if game.nearby_wreck != game.NO_TARGET:
+		var pile = game.inventory.caches.get(game.world.tile(game.player),[])
+		if not pile.is_empty():
+			draw_rect(Rect2(12,82,300,27),Color('100f0dcf'))
+			text_at(22,101,'R   /   Recover stack     •     %d on ground' % pile.size(),13,MINT)
+		if game.elapsed < game.pickup_until and game.salvage_progress == 0:
+			status = game.feedback
+		elif game.nearby_wreck != game.NO_TARGET:
 			var wreck = game.WRECKS[game.world.props[game.nearby_wreck]]
 			var action = 'Hold E to salvage'
 			if game.salvage_progress > 0:
 				action = 'Dismantling %d%%' % int(100*game.salvage_progress/game.SALVAGE_TIME)
-			status = '%s   /   %s   /   +%d scrap' % [wreck.label,action,wreck.scrap]
-		elif game.elapsed < game.pickup_until:
-			status = '+%d scrap recovered' % game.last_yield
+			if game.pack_full:
+				action = 'No room  /  Tab for pack'
+			status = '%s   /   %s   /   %s' % [wreck.label,action,Inventory.describe(wreck.loot)]
 		elif game.salvaged.is_empty() and game.elapsed < 18 and not game.legacy_map:
 			status = 'First salvage: wreckage two tiles west of landing.'
 		if not status.is_empty():
-			draw_rect(Rect2(342,579,468,42),Color('100f0de6'))
+			draw_rect(Rect2(170,579,812,42),Color('100f0de6'))
 			text_at(0,606,status,16,MINT,1152)
 		if game.charge == 0:
 			text_at(0,639,'BATTERY EMPTY   /   Find a yellow cell',16,GOLD,1152)
@@ -58,7 +140,7 @@ func _draw():
 	if game.state == game.TITLE:
 		text_at(0,225,'XENOGENESIS',52,PAPER,1152)
 		text_at(0,269,'WASD  move     /     Arrows  aim     /     F  light',17,PAPER,1152)
-		text_at(0,301,'Shift  sprint     /     Ctrl  crouch     /     Hold E  salvage',17,PAPER,1152)
+		text_at(0,301,'Shift  sprint     /     Ctrl  crouch     /     Hold E  salvage     /     Tab  pack',17,PAPER,1152)
 		text_at(0,350,'You are the last human on this planet. The grid is down.',18,PAPER,1152)
 		text_at(0,381,'Strip the ruins for scrap. Save your batteries for nightfall.',17,PAPER,1152)
 		if game.save_available:

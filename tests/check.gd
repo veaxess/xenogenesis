@@ -10,7 +10,31 @@ func run():
 	await create_timer(.35).timeout
 	quit(0 if passed else 1)
 
+func check_inventory():
+	var pack = preload('res://src/player/inventory.gd').new()
+	assert(not pack.add({'metal':-1}) and not pack.add({'unknown':2}))
+	assert(pack.add({'metal':12}) and pack.slots[1].qty == 2)
+	pack.move_stack(0,1)
+	assert(pack.slots[0].qty == 2 and pack.slots[1].qty == 10)
+	assert(pack.add({'metal':35}))
+	var before = pack.slots.duplicate(true)
+	assert(not pack.add({'wire':1,'metal':1}) and pack.slots == before)
+	assert(pack.add({'metal':1}) and pack.mass(pack.slots) == pack.LIMIT)
+	var tile = Vector2i(7,9)
+	pack.drop(0,tile)
+	assert(pack.slots[0].is_empty() and pack.retrieve(tile) == {'metal':10})
+	assert(pack.caches.is_empty() and pack.retrieve(tile).is_empty())
+	pack = preload('res://src/player/inventory.gd').new()
+	assert(pack.add({'board':6*pack.slots.size()}))
+	assert(not pack.add({'wire':1}))
+	pack.drop(0,tile)
+	assert(pack.add({'wire':1}) and pack.retrieve(tile).is_empty())
+	assert(pack.caches[tile][0] == {'id':'board','qty':6})
+	assert(not pack.valid_stack({'id':'board','qty':7}))
+	assert(not pack.valid_stack({'id':'unknown','qty':1}))
+
 func check():
+	check_inventory()
 	var first = World.new(42)
 	var replay = World.new(42)
 	assert(first.walls == replay.walls and first.batteries == replay.batteries)
@@ -90,22 +114,41 @@ func check():
 	game.player = start+Vector2.LEFT*World.TILE
 	game.light_on = false
 	game._physics_process(3.0)
-	assert(game.charge == game.CELL_POWER and game.scrap == 0)
+	assert(game.charge == game.CELL_POWER and game.inventory.mass(game.inventory.slots) == 0)
 	game.salvage(1,true)
 	assert(game.salvage_progress == 1 and game.nearby_wreck == bank)
 	game.salvage(.1,false)
 	assert(game.salvage_progress == 0 and game.salvaged.is_empty())
+	assert(game.inventory.add({'metal':48}))
+	game.refresh_capacity()
 	game.salvage(game.SALVAGE_TIME,true)
-	assert(game.scrap == 5 and not game.world.props.has(bank))
+	assert(game.pack_full and game.world.props.has(bank) and game.salvaged.is_empty())
+	game.inventory = game.Inventory.new()
+	game.refresh_capacity()
 	game.salvage(game.SALVAGE_TIME,true)
-	assert(game.scrap == 5)
+	assert(not game.world.props.has(bank) and game.inventory.slots[0] == {'id':'metal','qty':2})
+	game.salvage(game.SALVAGE_TIME,true)
+	assert(game.inventory.mass(game.inventory.slots) == 1650)
 	game.player = game.world.center(hatch)
 	game.salvage(game.SALVAGE_TIME,true)
-	assert(game.scrap == 8)
+	assert(game.inventory.slots[4] == {'id':'polymer','qty':2})
 	game.player = game.world.center(sign_tile)
 	game.salvage(game.SALVAGE_TIME,true)
-	assert(game.scrap == 9)
+	assert(game.inventory.slots[0].qty == 6)
 	game.elapsed = 240
+	for code in [KEY_5,KEY_ENTER,KEY_ESCAPE]:
+		key.keycode = code
+		game._unhandled_input(key)
+	assert(game.cursor == 4 and game.selected == -1 and game.state == game.PACK)
+	for code in [KEY_1,KEY_ENTER,KEY_RIGHT,KEY_ENTER,KEY_X]:
+		key.keycode = code
+		game._unhandled_input(key)
+	game._physics_process(1.0)
+	assert(game.state == game.PACK and game.elapsed == 240)
+	assert(game.inventory.slots[0].id == 'wire' and game.inventory.slots[1].is_empty())
+	assert(game.inventory.caches[sign_tile][0] == {'id':'metal','qty':6})
+	key.keycode = KEY_TAB
+	game._unhandled_input(key)
 	key.keycode = KEY_ESCAPE
 	game._unhandled_input(key)
 	game._physics_process(1.0)
@@ -117,25 +160,43 @@ func check():
 	var saved_cells = game.cells.duplicate()
 	assert(game.Expedition.save(game,path)==OK)
 	game.salvaged.clear()
-	game.scrap = 0
+	game.inventory = game.Inventory.new()
 	game.elapsed = 0
 	assert(game.Expedition.restore(game,path))
 	assert(game.world.world_seed == saved_seed and game.cells == saved_cells)
-	assert(game.scrap==9 and game.elapsed==240 and game.daylight()==0)
+	assert(game.inventory.slots[0].id=='wire' and game.elapsed==240 and game.daylight()==0)
+	key.keycode = KEY_R
+	game._unhandled_input(key)
+	assert(game.inventory.slots[1].qty==6 and game.inventory.caches.is_empty())
 	for id in [bank,hatch,sign_tile]:
 		assert(game.salvaged.has(id) and not game.world.props.has(id))
 	var data = FileAccess.open(path,FileAccess.READ).get_var()
-	assert(data.version == 4 and not data.has('stalker'))
+	assert(data.version == 5 and not data.has('stalker'))
+	data.inventory.slots[0].qty = -1
+	FileAccess.open(path,FileAccess.WRITE).store_var(data)
+	assert(not game.Expedition.restore(game,path))
+	data.erase('inventory')
+	data.version = 4
+	data.level.scrap = 9
+	FileAccess.open(path,FileAccess.WRITE).store_var(data)
+	assert(game.Expedition.restore(game,path))
+	assert(game.inventory.slots[0] == {'id':'metal','qty':9} and not game.world.props.has(bank))
+	data.level.scrap = 60
+	for i in 12:
+		data.level.salvaged[Vector2i(i,1)] = true
+	FileAccess.open(path,FileAccess.WRITE).store_var(data)
+	assert(game.Expedition.restore(game,path))
+	assert(game.inventory.mass(game.inventory.slots)==24000 and game.inventory.mass(game.inventory.caches[sign_tile])==6000)
 	data.version = 3
 	data.level.erase('scrap')
 	data.level.erase('salvaged')
 	data.level.repaired = {bank:true}
 	FileAccess.open(path,FileAccess.WRITE).store_var(data)
 	assert(game.Expedition.restore(game,path))
-	assert(game.world.extent==256 and game.scrap==0 and game.salvaged.is_empty())
+	assert(game.world.extent==256 and game.inventory.slots[0].is_empty() and game.salvaged.is_empty())
 	game.player = game.world.center(bank)
 	game.salvage(game.SALVAGE_TIME,true)
-	assert(game.scrap==5 and FileAccess.open(path,FileAccess.READ).get_var().version==3)
+	assert(game.inventory.slots[0].qty==2 and FileAccess.open(path,FileAccess.READ).get_var().version==3)
 	var old = World.new(42,true)
 	data.seed = 42
 	data.level.player = old.center(old.start_tile)
@@ -148,10 +209,10 @@ func check():
 		FileAccess.open(path,FileAccess.WRITE).store_var(data)
 		assert(game.Expedition.restore(game,path))
 		assert(game.world.extent==128 and game.world.walls==old.walls and game.cells.size()==63)
-		assert(game.explorer.bleeding==0 and game.salvaged.is_empty() and game.scrap==0)
+		assert(game.explorer.bleeding==0 and game.salvaged.is_empty() and game.inventory.slots[0].is_empty())
 		assert(FileAccess.open(path,FileAccess.READ).get_var().version == version)
 	assert(game.Expedition.save(game,path)==OK and game.Expedition.restore(game,path))
 	assert(game.world.extent==128 and game.cells.size()==63)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	print('Clock, controls, salvage and v1–v4 expeditions passed')
+	print('Clock, controls, inventory, salvage and v1–v5 expeditions passed')
 	return true

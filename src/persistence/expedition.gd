@@ -1,10 +1,12 @@
 extends RefCounted
 
 const PATH = 'user://expedition.save'
-const VERSION = 4
+const VERSION = 5
+const Inventory = preload('res://src/player/inventory.gd')
 # Save the simulation, not nodes, render resources, or derived navigation caches.
 const FIELDS = {
-	'level': ['player','aim','charge','light_on','elapsed','depleted','legacy_map','salvaged','scrap'],
+	'level': ['player','aim','charge','light_on','elapsed','depleted','legacy_map','salvaged'],
+		'inventory': ['slots','caches'],
 	'explorer': ['health','stamina','exhausted','regen_delay','protection','bleeding','limp','crouching'],
 	'sound': ['stride']
 }
@@ -42,7 +44,7 @@ static func restore(game, path := PATH) -> bool:
 	var data = file.get_var()
 	if not data is Dictionary:
 		return false
-	if data.get('version') in [1,2,3]:
+	if data.get('version') in [1,2,3,4]:
 		Legacy.upgrade_expedition(data)
 	if data.get('version') != VERSION:
 		return false
@@ -55,6 +57,8 @@ static func restore(game, path := PATH) -> bool:
 		for field in FIELDS[section]:
 			if typeof(data[section].get(field)) != typeof(target.get(field)):
 				return false
+	if not Inventory.valid(data.inventory):
+		return false
 	game.legacy_map = data.level.legacy_map
 	game.setup_world(data.seed)
 	game.world.rng.state = data.rng

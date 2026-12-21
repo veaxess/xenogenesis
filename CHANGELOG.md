@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0-alpha — Inventory & Resources
+
+- Salvage five materials into a keyboard-operated field pack with 15 slots and a 24 kg limit.
+- Move, merge and swap stacks, or leave stacks on the ground for a return trip.
+- Save pack layout and caches in version 5. Convert existing scrap to metal without losing excess cargo.
+- Batch terrain details to reduce draw calls and movement stutter.
+
 ## 0.3.1-alpha — Salvage
 
 - Add live FPS and scrap totals to the gameplay HUD.
