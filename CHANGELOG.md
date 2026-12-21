@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1-alpha — Salvage
+
+- Add live FPS and scrap totals to the gameplay HUD.
+- Replace repairs and station charging with one-time salvage of solar banks, hatches and survey signs.
+- Persist scrap and dismantled sites in version 4 saves. Previously repaired banks load as wreckage.
+
 ## 0.3.0-alpha — Last Engineer
 
 - Replace active predators, plant life and creature audio with a solitary field engineer, shale, mineral formations and wind.

@@ -5,7 +5,7 @@ uniform vec2 origin;
 uniform vec2 view_size;
 uniform vec2 aim;
 uniform float power;
-uniform vec2 bank;
+
 uniform float solar_height;
 uniform float daylight;
 uniform float reach;
@@ -57,10 +57,7 @@ void fragment() {
     vec3 dusk = vec3(1.18,.65,.46);
     vec3 sun = mix(dusk,vec3(1.26,1.18,1.08),smoothstep(.0,.58,solar_height));
     vec3 night = base*(vec3(.20,.25,.34)+exp(-d*.015)*.78)*sight;
-    float work_light = 1.-smoothstep(18.,116.,length(p-bank));
-    if (work_light > 0.) {
-        night += (base+.12)*vec3(.42,.97,.85)*work_light*visibility(v,d);
-    }
+
     vec3 col = mix(night,base*sun,daylight);
     col += vec3(1.,.94,.78)*beam*sight*(base*1.26+.115)*(1.-.84*daylight);
     float edge = smoothstep(.32,.76,length(UV-.5));

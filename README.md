@@ -1,8 +1,8 @@
 # Xenogenesis
 
-You are the last human on a barren planet, a field engineer with a working suit and a failed power network. Cross shale basins and ruined survey sites, repair solar banks and plan your route home before dark.
+You are the last human on a barren planet, a field engineer with a working suit and a failed power network. Cross shale basins and ruined survey sites, strip wreckage for scrap and conserve flashlight power for nightfall.
 
-**0.3.0-alpha** is a single-player exploration prototype. New expeditions span a connected 256 × 256 tile world with no creatures or vegetation. A full day lasts six real minutes, starting at 08:00.
+**0.3.1-alpha** is a single-player exploration prototype. New expeditions span a connected 256 × 256 tile world with no creatures or vegetation. A full day lasts six real minutes, starting at 08:00.
 
 ## Run
 
@@ -14,13 +14,15 @@ Use **Godot 4.8 stable**, standard edition, with the Compatibility renderer. Imp
 | WASD / arrows | Move / aim independently |
 | F | Toggle flashlight |
 | Shift / Ctrl | Hold to sprint / crouch |
-| E | Hold still for two seconds near a broken solar bank to restore it |
+| E | Hold for two seconds while standing still near wreckage to collect scrap |
 | Esc | Pause or resume |
 | Enter while paused | Save and return to title, replacing the previous manual save |
 
-The first solar bank is two tiles west of the starting point. Restored banks recharge your flashlight while you stand nearby, even at night. Yellow cells restore seven seconds of power. Grid coordinates are relative to the landing site.
+The first solar bank is two tiles west of the landing site. Solar banks yield 5 scrap, hatches 3 and survey signs 1. Each wreck can be dismantled once. None can be repaired or supply power. Yellow cells restore seven seconds of flashlight power.
 
-The single manual save and survival record live in Godot's `user://` directory. On first launch, missing `expedition.save` and `scores.cfg` files are copied from the sibling `Lights Out` directory if available. Existing Xenogenesis files are never intentionally replaced by migration. Death does not erase the manual save. Older saves keep their 128 × 128 layout, player position and collected cells, without creatures or combat wounds. Saving again writes version 3. Back up your save before overwriting it if you plan to return to an older build.
+The HUD shows scrap beside your landing-relative coordinates and live FPS in the upper right. Scrap has no spending mechanic yet.
+
+The single manual save and survival record live in Godot's `user://` directory. On first launch, missing `expedition.save` and `scores.cfg` files are copied from the sibling `Lights Out` directory if available. Existing Xenogenesis files are never intentionally replaced by migration. Death does not erase the manual save. Versions 1–3 keep their map size, player position and collected cells. Previously repaired banks become wreckage and scrap starts at zero. Saving again writes version 4, including scrap and dismantled sites. Back up your save before overwriting it if you plan to return to an older build.
 
 ## Development
 

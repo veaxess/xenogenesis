@@ -84,16 +84,28 @@ func check():
 	suit.tick(1.2,0,false)
 	suit.tick(2,0,false)
 	assert(not suit.exhausted and suit.stamina>=30)
-	game.player = start+Vector2.LEFT*48
-	game.service_station(1,true)
-	assert(game.repair_progress == 1 and game.repaired.is_empty())
-	game.service_station(.1,false)
-	assert(game.repair_progress == 0)
-	game.service_station(game.REPAIR_TIME,true)
-	assert(game.repaired.has(World.START+Vector2i(-2,0)))
+	var bank = World.START+Vector2i(-2,0)
+	var hatch = World.START+Vector2i(-4,-1)
+	var sign_tile = World.START+Vector2i(-4,1)
+	game.player = start+Vector2.LEFT*World.TILE
+	game.light_on = false
+	game._physics_process(3.0)
+	assert(game.charge == game.CELL_POWER and game.scrap == 0)
+	game.salvage(1,true)
+	assert(game.salvage_progress == 1 and game.nearby_wreck == bank)
+	game.salvage(.1,false)
+	assert(game.salvage_progress == 0 and game.salvaged.is_empty())
+	game.salvage(game.SALVAGE_TIME,true)
+	assert(game.scrap == 5 and not game.world.props.has(bank))
+	game.salvage(game.SALVAGE_TIME,true)
+	assert(game.scrap == 5)
+	game.player = game.world.center(hatch)
+	game.salvage(game.SALVAGE_TIME,true)
+	assert(game.scrap == 8)
+	game.player = game.world.center(sign_tile)
+	game.salvage(game.SALVAGE_TIME,true)
+	assert(game.scrap == 9)
 	game.elapsed = 240
-	game.service_station(3,false)
-	assert(game.charge==game.CAPACITY)
 	key.keycode = KEY_ESCAPE
 	game._unhandled_input(key)
 	game._physics_process(1.0)
@@ -104,13 +116,26 @@ func check():
 	var saved_seed = game.world.world_seed
 	var saved_cells = game.cells.duplicate()
 	assert(game.Expedition.save(game,path)==OK)
-	game.repaired.clear()
+	game.salvaged.clear()
+	game.scrap = 0
 	game.elapsed = 0
 	assert(game.Expedition.restore(game,path))
 	assert(game.world.world_seed == saved_seed and game.cells == saved_cells)
-	assert(game.repaired.size()==1 and game.elapsed==240 and game.daylight()==0)
+	assert(game.scrap==9 and game.elapsed==240 and game.daylight()==0)
+	for id in [bank,hatch,sign_tile]:
+		assert(game.salvaged.has(id) and not game.world.props.has(id))
 	var data = FileAccess.open(path,FileAccess.READ).get_var()
-	assert(data.version == 3 and not data.has('stalker'))
+	assert(data.version == 4 and not data.has('stalker'))
+	data.version = 3
+	data.level.erase('scrap')
+	data.level.erase('salvaged')
+	data.level.repaired = {bank:true}
+	FileAccess.open(path,FileAccess.WRITE).store_var(data)
+	assert(game.Expedition.restore(game,path))
+	assert(game.world.extent==256 and game.scrap==0 and game.salvaged.is_empty())
+	game.player = game.world.center(bank)
+	game.salvage(game.SALVAGE_TIME,true)
+	assert(game.scrap==5 and FileAccess.open(path,FileAccess.READ).get_var().version==3)
 	var old = World.new(42,true)
 	data.seed = 42
 	data.level.player = old.center(old.start_tile)
@@ -123,10 +148,10 @@ func check():
 		FileAccess.open(path,FileAccess.WRITE).store_var(data)
 		assert(game.Expedition.restore(game,path))
 		assert(game.world.extent==128 and game.world.walls==old.walls and game.cells.size()==63)
-		assert(game.explorer.bleeding==0 and game.repaired.is_empty())
+		assert(game.explorer.bleeding==0 and game.salvaged.is_empty() and game.scrap==0)
 		assert(FileAccess.open(path,FileAccess.READ).get_var().version == version)
 	assert(game.Expedition.save(game,path)==OK and game.Expedition.restore(game,path))
 	assert(game.world.extent==128 and game.cells.size()==63)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	print('Clock, controls, repairs and v1/v2/v3 expeditions passed')
+	print('Clock, controls, salvage and v1–v4 expeditions passed')
 	return true

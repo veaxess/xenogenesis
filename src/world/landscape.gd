@@ -45,7 +45,7 @@ func _draw():
 		match world.props[id]:
 			World.SCREE: outcrop(false)
 			World.CRYSTALS: outcrop(true)
-			World.RELAY: relay(owner.repaired.has(id))
+			World.RELAY: relay()
 			World.HATCH: hatch()
 			World.SURVEY_SIGN: signpost()
 	draw_set_transform(Vector2.ZERO)
@@ -119,7 +119,7 @@ func foundation(id: Vector2i):
 			draw_line(edge-axis,edge+axis,Color('cf9949'),2)
 			draw_line(edge-axis*.8,edge-axis*.45,RUST,5)
 
-func relay(online: bool):
+func relay():
 	var cable = PackedVector2Array([Vector2(-45,16),Vector2(-28,2),Vector2(-20,11),Vector2(-10,8)])
 	draw_polyline(cable,INK,3)
 	draw_rect(Rect2(-19,-20,38,40),INK)
@@ -131,11 +131,8 @@ func relay(online: bool):
 		draw_line(Vector2(-14,y),Vector2(14,y),Color('70969b'))
 	for x in [-11,-6,-1,4]:
 		draw_rect(Rect2(x,9,3,6),INK)
-	draw_rect(Rect2(10,9,6,6),Color('64fbd1') if online else Color('ff6435'))
-	if not online:
-		draw_polyline(PackedVector2Array([Vector2(7,-15),Vector2(0,-7),Vector2(4,-6),Vector2(-6,5)]),INK,2)
-	else:
-		draw_line(Vector2(-19,-12),Vector2(-19,12),Color('64fbd1'),3)
+	draw_rect(Rect2(10,9,6,6),INK)
+	draw_polyline(PackedVector2Array([Vector2(7,-15),Vector2(0,-7),Vector2(4,-6),Vector2(-6,5)]),INK,2)
 
 func hatch():
 	draw_rect(Rect2(-21,-21,42,42),INK)

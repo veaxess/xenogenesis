@@ -1,10 +1,10 @@
 extends RefCounted
 
 const PATH = 'user://expedition.save'
-const VERSION = 3
+const VERSION = 4
 # Save the simulation, not nodes, render resources, or derived navigation caches.
 const FIELDS = {
-	'level': ['player','aim','charge','light_on','elapsed','depleted','legacy_map','repaired'],
+	'level': ['player','aim','charge','light_on','elapsed','depleted','legacy_map','salvaged','scrap'],
 	'explorer': ['health','stamina','exhausted','regen_delay','protection','bleeding','limp','crouching'],
 	'sound': ['stride']
 }
@@ -42,7 +42,7 @@ static func restore(game, path := PATH) -> bool:
 	var data = file.get_var()
 	if not data is Dictionary:
 		return false
-	if data.get('version') in [1,2]:
+	if data.get('version') in [1,2,3]:
 		Legacy.upgrade_expedition(data)
 	if data.get('version') != VERSION:
 		return false
@@ -62,6 +62,8 @@ static func restore(game, path := PATH) -> bool:
 		var target = component(game,section)
 		for field in FIELDS[section]:
 			target.set(field,data[section][field])
+	for id in game.salvaged:
+		game.world.props.erase(id)
 	for cell in game.depleted:
 		game.cells.erase(cell)
 	return true

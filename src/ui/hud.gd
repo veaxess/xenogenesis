@@ -29,21 +29,26 @@ func _draw():
 		var minutes = floori(game.local_hours()*60)
 		text_at(874,26,'DAY %02d    %02d:%02d     ESC  PAUSE' % [1+minutes/1440,(minutes/60)%24,minutes%60],15)
 		var tile = game.world.tile(game.player)-game.world.start_tile
-		draw_rect(Rect2(12,50,192,27),Color('100f0dcf'))
-		text_at(22,69,'GRID  %+04d  %+04d   /   %02d PWR' % [tile.x,tile.y,game.repaired.size()],13,PAPER)
-		if game.nearby_station != game.NO_STATION:
-			var status = 'SOLAR BANK OFFLINE    /    Hold E to repair'
-			if game.repaired.has(game.nearby_station):
-				status = 'SOLAR BANK ONLINE    /    '+('Charged' if game.charge >= game.CAPACITY else 'Charging flashlight')
-			elif game.repair_progress > 0:
-				status = 'RECONNECTING    %d%%' % int(100*game.repair_progress/game.REPAIR_TIME)
-			draw_rect(Rect2(364,579,424,42),Color('100f0de6'))
-			text_at(0,606,status,16,MINT,1152)
-		elif game.repaired.is_empty() and game.elapsed < 18 and not game.legacy_map:
+		draw_rect(Rect2(12,50,224,27),Color('100f0dcf'))
+		text_at(22,69,'GRID  %+04d  %+04d   /   SCRAP  %d' % [tile.x,tile.y,game.scrap],13,PAPER)
+		draw_rect(Rect2(1052,50,88,27),Color('100f0dcf'))
+		text_at(1052,69,'%d FPS' % Engine.get_frames_per_second(),13,MINT,88)
+		var status = ''
+		if game.nearby_wreck != game.NO_TARGET:
+			var wreck = game.WRECKS[game.world.props[game.nearby_wreck]]
+			var action = 'Hold E to salvage'
+			if game.salvage_progress > 0:
+				action = 'Dismantling %d%%' % int(100*game.salvage_progress/game.SALVAGE_TIME)
+			status = '%s   /   %s   /   +%d scrap' % [wreck.label,action,wreck.scrap]
+		elif game.elapsed < game.pickup_until:
+			status = '+%d scrap recovered' % game.last_yield
+		elif game.salvaged.is_empty() and game.elapsed < 18 and not game.legacy_map:
+			status = 'First salvage: wreckage two tiles west of landing.'
+		if not status.is_empty():
 			draw_rect(Rect2(342,579,468,42),Color('100f0de6'))
-			text_at(0,606,'First repair: solar bank two tiles west of landing.',16,GOLD,1152)
+			text_at(0,606,status,16,MINT,1152)
 		if game.charge == 0:
-			text_at(0,639,'BATTERY EMPTY   /   Find a yellow cell or solar bank',16,GOLD,1152)
+			text_at(0,639,'BATTERY EMPTY   /   Find a yellow cell',16,GOLD,1152)
 		return
 
 	draw_rect(Rect2(0,0,1152,648),Color(0,0,0,.48))
@@ -53,9 +58,9 @@ func _draw():
 	if game.state == game.TITLE:
 		text_at(0,225,'XENOGENESIS',52,PAPER,1152)
 		text_at(0,269,'WASD  move     /     Arrows  aim     /     F  light',17,PAPER,1152)
-		text_at(0,301,'Shift  sprint     /     Ctrl  crouch     /     Hold E  repair',17,PAPER,1152)
+		text_at(0,301,'Shift  sprint     /     Ctrl  crouch     /     Hold E  salvage',17,PAPER,1152)
 		text_at(0,350,'You are the last human on this planet. The grid is down.',18,PAPER,1152)
-		text_at(0,381,'Restore solar banks before nightfall. Find out what still works.',17,PAPER,1152)
+		text_at(0,381,'Strip the ruins for scrap. Save your batteries for nightfall.',17,PAPER,1152)
 		if game.save_available:
 			text_at(0,434,'[ C ]    CONTINUE EXPEDITION',19,MINT,1152)
 		text_at(0,475,'[ SPACE ]    NEW EXPEDITION',19,GOLD,1152)

@@ -17,12 +17,20 @@ var state = TITLE
 var player: Vector2
 var aim := Vector2.LEFT
 const DAY_SECONDS = 360.0
-const REPAIR_TIME = 2.0
-const NO_STATION = Vector2i(-1,-1)
+const SALVAGE_TIME = 2.0
+const NO_TARGET = Vector2i(-1,-1)
+const WRECKS = {
+	World.RELAY: {'label':'Solar bank','scrap':5},
+	World.HATCH: {'label':'Hatch','scrap':3},
+	World.SURVEY_SIGN: {'label':'Survey sign','scrap':1},
+}
 var legacy_map := false
-var repaired := {}
-var nearby_station := NO_STATION
-var repair_progress := 0.0
+var salvaged := {}
+var scrap := 0
+var nearby_wreck := NO_TARGET
+var salvage_progress := 0.0
+var last_yield := 0
+var pickup_until := 0.0
 var cells: Array[Vector2] = []
 var charge := CAPACITY
 var light_on := false
@@ -56,8 +64,11 @@ func setup_world(world_seed: int):
 	world = World.new(world_seed,legacy_map)
 	$Landscape.focus = Vector2i(-1,-1)
 	player = world.center(world.start_tile)
-	nearby_station = NO_STATION
-	repair_progress = 0.0
+	nearby_wreck = NO_TARGET
+	salvage_progress = 0.0
+	pickup_until = 0.0
+	salvaged = {}
+	scrap = 0
 	cells = world.batteries.duplicate()
 	$Landscape.world = world
 	$Landscape.follow(player)
@@ -112,12 +123,7 @@ func _process(_delta):
 	night.set_shader_parameter('power',1.0 if light_on else 0.0)
 	night.set_shader_parameter('solar_height',solar_height())
 	night.set_shader_parameter('daylight',daylight())
-	var nearest = Vector2(-1000,-1000)
-	for id in repaired:
-		var bank = world.center(id)
-		if player.distance_squared_to(bank) < player.distance_squared_to(nearest):
-			nearest = bank
-	night.set_shader_parameter('bank',nearest)
+
 
 	queue_redraw()
 	$Screen/HUD.queue_redraw()
@@ -165,36 +171,39 @@ func _physics_process(dt):
 		if elapsed >= depleted[cell] and player.distance_to(cell)>REACH+24:
 			cells.append(cell)
 			depleted.erase(cell)
-	service_station(dt, distance == 0 and Input.is_physical_key_pressed(KEY_E))
+	salvage(dt, distance == 0 and Input.is_physical_key_pressed(KEY_E))
 
-func service_station(dt: float, working: bool):
+func salvage(dt: float, working: bool):
 	var here = world.tile(player)
-	var closest = NO_STATION
+	var closest = NO_TARGET
 	var reach = 74.0
 	for y in range(-2,3):
 		for x in range(-2,3):
 			var id = here+Vector2i(x,y)
-			if world.props.get(id,-1) != World.RELAY:
+			if not WRECKS.has(world.props.get(id,-1)):
 				continue
 			var point = world.center(id)
 			var distance = player.distance_to(point)
 			if distance < reach and world.clear_path(player,point):
 				closest = id
 				reach = distance
-	if closest != nearby_station or not working:
-		repair_progress = 0
-	nearby_station = closest
-	if closest == NO_STATION:
+	if closest != nearby_wreck or not working:
+		salvage_progress = 0
+	nearby_wreck = closest
+	if closest == NO_TARGET or not working:
 		return
-	if repaired.has(closest):
-		charge = minf(CAPACITY,charge+dt*8.0)
-	elif working:
-		repair_progress += dt
-		if repair_progress >= REPAIR_TIME:
-			repaired[closest] = true
-			repair_progress = 0
-			$Landscape.queue_redraw()
-			sound.play()
+	salvage_progress += dt
+	if salvage_progress < SALVAGE_TIME:
+		return
+	last_yield = WRECKS[world.props[closest]].scrap
+	scrap += last_yield
+	pickup_until = elapsed+1.5
+	salvaged[closest] = true
+	world.props.erase(closest)
+	nearby_wreck = NO_TARGET
+	salvage_progress = 0
+	$Landscape.queue_redraw()
+	sound.play()
 
 func finish_run():
 	state = DEAD

@@ -5,11 +5,15 @@ extends RefCounted
 static func upgrade_expedition(data: Dictionary):
 	if not data.get('level') is Dictionary or not data.get('explorer') is Dictionary:
 		return
-	data.level.legacy_map = true
-	data.level.repaired = {}
-	for field in ['bleeding','limp','protection']:
-		data.explorer[field] = 0.0
-	data.version = 3
+	if data.version <= 2:
+		data.level.legacy_map = true
+		for field in ['bleeding','limp','protection']:
+			data.explorer[field] = 0.0
+	# Previously powered banks return as wreckage, available to salvage once.
+	data.level.erase('repaired')
+	data.level.salvaged = {}
+	data.level.scrap = 0
+	data.version = 4
 
 # Changing the project name also changes Godot's default user:// directory.
 static func import_legacy_saves(current := OS.get_user_data_dir()):
