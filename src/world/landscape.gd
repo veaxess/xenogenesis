@@ -11,6 +11,23 @@ var world: World
 var focus := Vector2i(-1,-1)
 var rng := RandomNumberGenerator.new()
 
+# Reuse one soft-edged disc so adjacent terrain marks batch as textured quads
+# instead of tessellating and submitting a polygon for every stone.
+var disc: ImageTexture
+
+
+func _ready():
+	var image = Image.create(32,32,false,Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			var distance = Vector2(x,y).distance_to(Vector2(15.5,15.5))
+			image.set_pixel(x,y,Color(1,1,1,clampf(16.0-distance,0,1)))
+	disc = ImageTexture.create_from_image(image)
+
+func mark(point: Vector2, radius: float, color: Color):
+	var half_size = Vector2.ONE*radius
+	draw_texture_rect(disc,Rect2(point-half_size,half_size*2),false,color)
+
 func follow(player: Vector2):
 	var id = world.tile(player)
 	if focus != id:
@@ -57,12 +74,12 @@ func wilderness(kind: int):
 	var shale = kind == World.SHALE
 	for i in 13:
 		var shade = Color('666374b0') if shale else Color('b8754b99')
-		draw_circle(spot(),rng.randf_range(6,17),shade.darkened(rng.randf()*.3),true,-1,false)
+		mark(spot(),rng.randf_range(6,17),shade.darkened(rng.randf()*.3))
 	for i in (12 if shale else 6):
 		var p = spot()
 		var r = rng.randf_range(.6,2.7)
-		draw_circle(p+Vector2(1,1),r,Color('372e2a'))
-		draw_circle(p,r*.8,Color('b4a79c') if shale else Color('c99468'))
+		mark(p+Vector2(1,1),r,Color('372e2a'))
+		mark(p,r*.8,Color('b4a79c') if shale else Color('c99468'))
 	if rng.randf()<.18:
 		var p = spot()*.5
 		for i in 4:
@@ -73,7 +90,7 @@ func wilderness(kind: int):
 func cliff(id: Vector2i):
 	var base = Color('464047')
 	for i in 8:
-		draw_circle(spot()*.85,rng.randf_range(5,13),base.darkened(rng.randf()*.3))
+		mark(spot()*.85,rng.randf_range(5,13),base.darkened(rng.randf()*.3))
 	for step in World.STEPS:
 		if world.solid(id+step):
 			continue
@@ -82,9 +99,9 @@ func cliff(id: Vector2i):
 		for i in 5:
 			var p = edge+side*(i-2)*10
 			var r = rng.randf_range(7,11)
-			draw_circle(p,r+2,INK)
-			draw_circle(p,r,Color('5f5353'))
-			draw_circle(p-Vector2(2,3),r*.73,Color('918077'))
+			mark(p,r+2,INK)
+			mark(p,r,Color('5f5353'))
+			mark(p-Vector2(2,3),r*.73,Color('918077'))
 			draw_line(p-side*r*.6,p+side*r*.6,Color('574943'),1.4)
 
 func outcrop(crystal: bool):
@@ -109,7 +126,7 @@ func foundation(id: Vector2i):
 		draw_line(crack,tip,Color('423c33'),1)
 		crack = tip
 	for i in 14:
-		draw_circle(spot(),rng.randf_range(1,6),Color(.21,.12,.04,.19))
+		mark(spot(),rng.randf_range(1,6),Color(.21,.12,.04,.19))
 	for step in World.STEPS:
 		var other = id+step
 		if world.solid(other) or not world.human(world.ground(other)):
