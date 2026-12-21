@@ -18,6 +18,8 @@ var moving := false
 var gait := 0.0
 var breath := 0.0
 var light_on := true
+var stone_age := false
+var has_pick := false
 
 func hit(lunge: bool) -> bool:
 	if protection > 0 or health <= 0:
@@ -75,7 +77,7 @@ func tick(dt: float, distance: float, treating: bool):
 
 func _draw():
 	var ink = Color('171c20')
-	var suit = Color('c55b2d')
+	var suit = Color('ac7048') if stone_age else Color('c55b2d')
 	var trim = Color('d8c9a4')
 	var swing = sin(gait) if moving else 0.0
 	var step = swing*(8 if sprinting else 3 if crouching else 5)
@@ -100,9 +102,21 @@ func _draw():
 		draw_circle(shoulder,5,suit)
 		draw_line(shoulder+Vector2(2,-4),shoulder+Vector2(2,4),trim,2)
 		draw_circle(hand,4,ink)
-		if side == 1:
+		if stone_age:
+			draw_circle(hand,3,Color('d6956b'))
+			if side == 1 and has_pick:
+				draw_colored_polygon(PackedVector2Array([hand+Vector2(0,-4),hand+Vector2(12,-2),hand+Vector2(0,4)]),Color('b8b5a6'))
+		elif side == 1:
 			draw_rect(Rect2(hand-Vector2(1,3),Vector2(11,6)),Color('393d39'))
 			draw_rect(Rect2(hand+Vector2(9,-4),Vector2(3,8)),Color('ffedbc') if light_on else ink)
+	if stone_age:
+		draw_rect(Rect2(-9,-12,17,24),suit)
+		draw_line(Vector2(-9,-10),Vector2(6,11),trim,3)
+		draw_circle(Vector2(3,0),10,ink)
+		draw_circle(Vector2(5,0),8,Color('d6956b'))
+		draw_circle(Vector2(1,0),8,Color('402c24'))
+		draw_arc(Vector2(1,0),6,2,4.4,8,Color('78503a'),2)
+		return
 	# Scuffed field pack, pressure gauge and cracked visor.
 	draw_rect(Rect2(-15,-10,10,20),ink)
 	draw_rect(Rect2(-13,-8,7,16),Color('706550'))

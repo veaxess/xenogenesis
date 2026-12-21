@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1-alpha — Stone Age
+
+- Start new expeditions empty-handed, without industrial sites, batteries or a flashlight.
+- Gather stones, knap a hand pick and extract glowstone for short-range light at night.
+- Track world type in version 6 saves. Earlier expeditions retain industrial terrain and equipment.
+
 ## 0.4.0-alpha — Inventory & Resources
 
 - Salvage five materials into a keyboard-operated field pack with 15 slots and a 24 kg limit.

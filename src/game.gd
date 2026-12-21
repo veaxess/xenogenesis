@@ -20,11 +20,18 @@ var aim := Vector2.LEFT
 const DAY_SECONDS = 360.0
 const SALVAGE_TIME = 2.0
 const NO_TARGET = Vector2i(-1,-1)
+const OUTCROPS = {
+	World.SCREE: {'label':'Loose stones','loot':{'stone':2}},
+	World.CRYSTALS: {'label':'Blue outcrop','loot':{'glowstone':1}},
+}
 const WRECKS = {
 	World.RELAY: {'label':'Solar bank','loot':{'metal':2,'wire':2,'board':1,'glass':1}},
 	World.HATCH: {'label':'Hatch','loot':{'metal':3,'polymer':2}},
 	World.SURVEY_SIGN: {'label':'Survey sign','loot':{'metal':1}},
 }
+var stone_age := true
+var resources: Dictionary
+var needs_pick := false
 var legacy_map := false
 var salvaged := {}
 var inventory := Inventory.new()
@@ -65,7 +72,13 @@ func daylight() -> float:
 	return smoothstep(-.2,.3,solar_height())
 
 func setup_world(world_seed: int):
-	world = World.new(world_seed,legacy_map)
+	world = World.new(world_seed,legacy_map,stone_age)
+	resources = OUTCROPS if stone_age else WRECKS
+	explorer.stone_age = stone_age
+	charge = 0.0 if stone_age else CAPACITY
+	light_on = false
+	depleted = {}
+	needs_pick = false
 	$Landscape.focus = Vector2i(-1,-1)
 	player = world.center(world.start_tile)
 	nearby_wreck = NO_TARGET
@@ -99,6 +112,12 @@ func _unhandled_input(event):
 			if event.keycode != KEY_TAB:
 				cursor = event.keycode-KEY_1
 			return
+		if stone_age and event.keycode == KEY_C:
+			feedback = inventory.knap_pick()
+			pickup_until = elapsed+2.5
+			salvage_progress = 0
+			refresh_capacity()
+			return
 		if event.keycode == KEY_R:
 			var tile = world.tile(player)
 			if inventory.caches.has(tile):
@@ -131,7 +150,7 @@ func _unhandled_input(event):
 			get_tree().reload_current_scene()
 		elif state == TITLE:
 			state = RUNNING
-	if state == RUNNING and charge > 0 and event.keycode == KEY_F:
+	if state == RUNNING and not stone_age and charge > 0 and event.keycode == KEY_F:
 		light_on = not light_on
 
 func pack_input(key: Key):
@@ -160,8 +179,10 @@ func pack_input(key: Key):
 				pickup_until = 0.0
 
 func refresh_capacity():
-	pack_full = nearby_wreck != NO_TARGET and not inventory.add(WRECKS[world.props[nearby_wreck]].loot,true)
-	if pack_full:
+	var kind = world.props.get(nearby_wreck,-1)
+	needs_pick = stone_age and kind == World.CRYSTALS and not inventory.has_item('pick')
+	pack_full = kind != -1 and not inventory.add(resources[kind].loot,true)
+	if pack_full or needs_pick:
 		salvage_progress = 0
 
 func _process(_delta):
@@ -169,6 +190,7 @@ func _process(_delta):
 	explorer.position = player
 	explorer.rotation = aim.angle()
 	explorer.light_on = light_on
+	explorer.has_pick = stone_age and inventory.has_item('pick')
 	explorer.queue_redraw()
 
 	camera.position = player
@@ -178,6 +200,7 @@ func _process(_delta):
 	night.set_shader_parameter('origin',player)
 	night.set_shader_parameter('aim',aim)
 	night.set_shader_parameter('power',1.0 if light_on else 0.0)
+	night.set_shader_parameter('glow',1.0 if stone_age and inventory.has_item('glowstone') else 0.0)
 	night.set_shader_parameter('solar_height',solar_height())
 	night.set_shader_parameter('daylight',daylight())
 
@@ -237,7 +260,7 @@ func salvage(dt: float, working: bool):
 	for y in range(-2,3):
 		for x in range(-2,3):
 			var id = here+Vector2i(x,y)
-			if not WRECKS.has(world.props.get(id,-1)):
+			if not resources.has(world.props.get(id,-1)):
 				continue
 			var point = world.center(id)
 			var distance = player.distance_to(point)
@@ -250,16 +273,18 @@ func salvage(dt: float, working: bool):
 		salvage_progress = 0
 		nearby_wreck = closest
 		refresh_capacity()
-	if closest == NO_TARGET or not working or pack_full:
+	if closest == NO_TARGET or not working or pack_full or needs_pick:
 		return
 	salvage_progress += dt
 	if salvage_progress < SALVAGE_TIME:
 		return
-	var loot = WRECKS[world.props[closest]].loot
+	var loot = resources[world.props[closest]].loot
 	if not inventory.add(loot):
 		refresh_capacity()
 		return
 	feedback = 'Recovered   /   '+Inventory.describe(loot)
+	if loot.has('stone') and not inventory.has_item('pick'):
+		feedback += '   /   C  knap a stone pick'
 	pickup_until = elapsed+1.5
 	salvaged[closest] = true
 	world.props.erase(closest)
@@ -281,6 +306,12 @@ func _draw():
 	for tile in inventory.caches:
 		var point = world.center(tile)
 		if player.distance_to(point) < 620:
+			if stone_age:
+				draw_circle(point,13,Color('38291d'))
+				draw_circle(point,11,Color('a67347'))
+				draw_line(point-Vector2(8,8),point+Vector2(8,8),Color('edd19a'),3)
+				draw_line(point-Vector2(-8,8),point+Vector2(-8,8),Color('edd19a'),3)
+				continue
 			draw_rect(Rect2(point-Vector2(15,11),Vector2(30,22)),Color('171c20'))
 			draw_rect(Rect2(point-Vector2(12,8),Vector2(24,16)),Color('568877'))
 			for x in [-8,6]:

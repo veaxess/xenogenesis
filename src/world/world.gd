@@ -20,7 +20,7 @@ var props := {}
 var batteries: Array[Vector2] = []
 var grid := AStarGrid2D.new()
 
-func _init(value: int, legacy := false):
+func _init(value: int, legacy := false, stone_age := true):
 	extent = LEGACY_SIZE if legacy else SIZE
 	start_tile = Vector2i(extent / 2,extent / 2)
 	world_seed = value
@@ -61,10 +61,14 @@ func _init(value: int, legacy := false):
 	carve(start_tile-Vector2i(4,3),start_tile+Vector2i(4,3))
 	if not legacy:
 		carve(start_tile-Vector2i(10,6),start_tile+Vector2i(10,6))
-	place_ruins(centers.values())
-	populate(centers)
+	if not stone_age:
+		place_ruins(centers.values())
+	populate(centers,stone_age)
 
-	if not legacy:
+	if stone_age:
+		props[start_tile+Vector2i.LEFT*2] = SCREE
+		props[start_tile+Vector2i.RIGHT*3] = CRYSTALS
+	elif not legacy:
 		for y in range(-2,3):
 			for x in range(-5,1):
 				var id = start_tile+Vector2i(x,y)
@@ -148,7 +152,7 @@ func place_ruins(hubs: Array):
 					if remaining == 0:
 						return
 
-func populate(centers: Dictionary):
+func populate(centers: Dictionary, stone_age: bool):
 	for sector in centers:
 		var hub: Vector2i = centers[sector]
 		if not props.has(hub):
@@ -164,10 +168,11 @@ func populate(centers: Dictionary):
 			var patch = choices.pop_at(rng.randi_range(0,choices.size()-1))
 			if not human(ground(patch)):
 				props[patch] = SCREE if i < 4 else CRYSTALS
-		if sector != start_tile:
+		if not stone_age and sector != start_tile:
 			batteries.append(center(choices[rng.randi_range(0,choices.size()-1)]))
-	props[start_tile+Vector2i.LEFT*3] = CRYSTALS
-	batteries.append(center(start_tile+Vector2i.RIGHT*3))
+	if not stone_age:
+		props[start_tile+Vector2i.LEFT*3] = CRYSTALS
+		batteries.append(center(start_tile+Vector2i.RIGHT*3))
 
 func walkable(p: Vector2, radius: float) -> bool:
 	for x in [-radius,radius]:

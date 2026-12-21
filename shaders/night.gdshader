@@ -5,6 +5,7 @@ uniform vec2 origin;
 uniform vec2 view_size;
 uniform vec2 aim;
 uniform float power;
+uniform float glow;
 
 uniform float solar_height;
 uniform float daylight;
@@ -47,7 +48,7 @@ void fragment() {
     vec2 p = origin+v;
     float d = length(v);
     float facing = dot(v,aim)/max(d,.001);
-    float nearby = 1.-smoothstep(56.,138.,d);
+    float nearby = 1.-smoothstep(56.+glow*36.,138.+glow*82.,d);
     float beam = power*smoothstep(cutoff-.032,cutoff+.032,facing)*(1.-smoothstep(reach*.75,reach,d));
     float sight = max(nearby,beam);
     if (sight > 0.) sight *= visibility(v,d);
@@ -58,6 +59,7 @@ void fragment() {
     vec3 sun = mix(dusk,vec3(1.26,1.18,1.08),smoothstep(.0,.58,solar_height));
     vec3 night = base*(vec3(.20,.25,.34)+exp(-d*.015)*.78)*sight;
 
+    night += base*vec3(.23,.52,.67)*glow*sight;
     vec3 col = mix(night,base*sun,daylight);
     col += vec3(1.,.94,.78)*beam*sight*(base*1.26+.115)*(1.-.84*daylight);
     float edge = smoothstep(.32,.76,length(UV-.5));

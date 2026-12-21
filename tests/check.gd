@@ -33,11 +33,52 @@ func check_inventory():
 	assert(not pack.valid_stack({'id':'board','qty':7}))
 	assert(not pack.valid_stack({'id':'unknown','qty':1}))
 
+func check_stone_age(game):
+	var start = game.world.start_tile
+	var rocks = start+Vector2i.LEFT*2
+	var vein = start+Vector2i.RIGHT*3
+	var key = InputEventKey.new()
+	key.pressed = true
+	key.keycode = KEY_F
+	game._unhandled_input(key)
+	assert(game.stone_age and not game.light_on and game.charge == 0 and game.cells.is_empty())
+	assert(game.inventory.mass(game.inventory.slots)==0)
+	game.player = game.world.center(vein)
+	game.salvage(3,true)
+	assert(game.needs_pick and game.salvaged.is_empty())
+	key.keycode = KEY_C
+	game._unhandled_input(key)
+	assert(not game.inventory.has_item('pick'))
+	game.player = game.world.center(rocks)
+	game.salvage(3,true)
+	assert(game.inventory.slots[0] == {'id':'stone','qty':2})
+	game._unhandled_input(key)
+	assert(game.inventory.has_item('pick') and not game.inventory.has_item('stone'))
+	game.player = game.world.center(vein)
+	game.salvage(0,false)
+	for code in [KEY_TAB,KEY_X,KEY_TAB]:
+		key.keycode = code
+		game._unhandled_input(key)
+	game.salvage(3,true)
+	assert(game.needs_pick and game.world.props.has(vein))
+	key.keycode = KEY_R
+	game._unhandled_input(key)
+	game.salvage(3,true)
+	assert(game.inventory.has_item('glowstone') and game.inventory.has_item('pick'))
+	var path = 'user://stone-%d.save' % Time.get_ticks_usec()
+	assert(game.Expedition.save(game,path)==OK)
+	game.stone_age = false
+	game.setup_world(42)
+	assert(game.Expedition.restore(game,path))
+	assert(game.stone_age and game.inventory.has_item('glowstone') and game.cells.is_empty())
+	assert(not game.world.props.has(rocks) and not game.world.props.has(vein))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
 func check():
 	check_inventory()
 	var first = World.new(42)
 	var replay = World.new(42)
-	assert(first.walls == replay.walls and first.batteries == replay.batteries)
+	assert(first.walls == replay.walls and first.props == replay.props)
 	for value in 24:
 		var world = World.new(value)
 		assert(world.extent == 256 and world.walls != first.walls)
@@ -52,14 +93,18 @@ func check():
 					pending.append(neighbor)
 		assert(visited.size() == world.walls.count(0),'Disconnected seed %d' % value)
 		assert(visited.size() > world.extent*world.extent*.75)
-		assert(world.props[World.START+Vector2i(-2,0)] == World.RELAY)
+		assert(world.props[World.START+Vector2i(-2,0)] == World.SCREE)
+		assert(world.props[World.START+Vector2i(3,0)] == World.CRYSTALS)
 		for id in world.props:
-			assert(visited.has(id))
-		for kind in [World.SHALE,World.SOIL,World.CONCRETE,World.CERAMIC]:
-			assert(world.terrain.has(kind))
-		assert(world.batteries.size()==256)
-		for p in world.batteries:
-			assert(visited.has(world.tile(p)) and world.walkable(p,14))
+			assert(visited.has(id) and world.props[id] in [World.SCREE,World.CRYSTALS])
+		assert(world.terrain.has(World.SHALE) and world.terrain.has(World.SOIL))
+		assert(not world.terrain.has(World.CONCRETE) and not world.terrain.has(World.CERAMIC))
+		assert(world.batteries.is_empty())
+		var industrial = World.new(value,false,false)
+		assert(industrial.walls == world.walls and industrial.batteries.size()==256)
+		assert(industrial.props[World.START+Vector2i(-2,0)] == World.RELAY)
+		for p in industrial.batteries:
+			assert(visited.has(industrial.tile(p)) and industrial.walkable(p,14))
 	print('24 open worlds connected')
 	var game = load('res://scenes/level.tscn').instantiate()
 	root.add_child(game)
@@ -81,6 +126,9 @@ func check():
 	assert(game.daylight()==0)
 	game.elapsed = game.DAY_SECONDS
 	assert(game.daylight()==1 and game.local_hours()==32)
+	check_stone_age(game)
+	game.stone_age = false
+	game.setup_world(42)
 	var start = game.player
 	Input.action_press('ui_right')
 	Input.action_press('ui_up')
@@ -171,7 +219,13 @@ func check():
 	for id in [bank,hatch,sign_tile]:
 		assert(game.salvaged.has(id) and not game.world.props.has(id))
 	var data = FileAccess.open(path,FileAccess.READ).get_var()
-	assert(data.version == 5 and not data.has('stalker'))
+	assert(data.version == 6 and not data.has('stalker'))
+	data.version = 5
+	data.level.erase('stone_age')
+	FileAccess.open(path,FileAccess.WRITE).store_var(data)
+	game.stone_age = true
+	assert(game.Expedition.restore(game,path))
+	assert(not game.stone_age and game.cells == saved_cells and game.inventory.caches.has(sign_tile))
 	data.inventory.slots[0].qty = -1
 	FileAccess.open(path,FileAccess.WRITE).store_var(data)
 	assert(not game.Expedition.restore(game,path))
@@ -197,7 +251,7 @@ func check():
 	game.player = game.world.center(bank)
 	game.salvage(game.SALVAGE_TIME,true)
 	assert(game.inventory.slots[0].qty==2 and FileAccess.open(path,FileAccess.READ).get_var().version==3)
-	var old = World.new(42,true)
+	var old = World.new(42,true,false)
 	data.seed = 42
 	data.level.player = old.center(old.start_tile)
 	data.level.depleted = {old.batteries[0]:300.0}
@@ -214,5 +268,5 @@ func check():
 	assert(game.Expedition.save(game,path)==OK and game.Expedition.restore(game,path))
 	assert(game.world.extent==128 and game.cells.size()==63)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	print('Clock, controls, inventory, salvage and v1–v5 expeditions passed')
+	print('Clock, controls, inventory, stone tools, salvage and v1–v6 expeditions passed')
 	return true

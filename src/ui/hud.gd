@@ -18,6 +18,15 @@ func meter(x: int, label: String, value: float, color: Color):
 func icon(id: String, point: Vector2, scale_factor := 1.0):
 	draw_set_transform(point,0,Vector2.ONE*scale_factor)
 	match id:
+		'stone', 'pick', 'glowstone':
+			var tip = Vector2(15,-17) if id != 'stone' else Vector2(6,-10)
+			var left = Vector2(-15,3)
+			var base = Vector2(-5,14)
+			var edge = Vector2(13,7)
+			draw_colored_polygon(PackedVector2Array([left,base,edge,tip]),Color('407f90') if id == 'glowstone' else Color('736960'))
+			draw_colored_polygon(PackedVector2Array([left,base,tip]),Color('94e9ee') if id == 'glowstone' else Color('c5b49c'))
+			if id == 'pick':
+				draw_line(base,tip,PAPER,2)
 		'metal':
 			for i in 3:
 				var p = Vector2(-17+i*3,6-i*9)
@@ -51,8 +60,8 @@ func draw_pack():
 	draw_rect(Rect2(0,0,1152,648),Color('080908b8'))
 	draw_rect(Rect2(148,82,856,484),Color('151614fa'))
 	draw_rect(Rect2(148,82,856,3),GOLD)
-	text_at(180,131,'FIELD PACK',26,PAPER)
-	text_at(180,159,'ENGINEER   /   PERSONAL CARGO',13,MINT)
+	text_at(180,131,'BELONGINGS' if game.stone_age else 'FIELD PACK',26,PAPER)
+	text_at(180,159,'HAND CRAFT   /   2 STONE  →  1 PICK   •   C OUTSIDE PACK' if game.stone_age else 'ENGINEER   /   PERSONAL CARGO',13,MINT)
 	text_at(682,128,'LOAD     %.2f / %d kg' % [grams/1000.0,Inventory.LIMIT/1000],17,accent)
 	draw_rect(Rect2(682,145,288,6),Color('403c33'))
 	draw_rect(Rect2(682,145,288*ratio,6),accent)
@@ -78,7 +87,7 @@ func draw_pack():
 		text_at(682,449,'Total   %.2f kg' % (item.qty*spec.grams/1000.0),15)
 	else:
 		text_at(682,271,'Empty slot',22)
-		text_at(682,303,'Salvage wrecks with E.',16,MINT)
+		text_at(682,303,'Gather loose stones with E.' if game.stone_age else 'Salvage wrecks with E.',16,MINT)
 	draw_line(Vector2(180,478),Vector2(970,478),Color('44463d'))
 	if game.selected >= 0:
 		text_at(180,510,'Moving slot %02d     /     Enter  place, merge or swap     /     Esc  cancel' % (game.selected+1),16,MINT)
@@ -94,10 +103,16 @@ func _draw():
 	if game.state == game.RUNNING:
 		var suit = game.explorer
 		draw_rect(Rect2(0,0,1152,40),Color('100f0dfa'))
-		var color = GOLD if game.charge>5 else RED
-		text_at(22,26,'LIGHT   '+('ON' if game.light_on else 'OFF'),15,color)
-		for i in 24:
-			draw_rect(Rect2(124+i*7,14,5,13),color if i<game.charge else Color('443c2a'))
+		if game.stone_age:
+			var tool = 'STONE PICK' if game.inventory.has_item('pick') else 'BARE HANDS'
+			text_at(22,26,tool,15,GOLD)
+			if game.inventory.has_item('glowstone'):
+				text_at(164,26,'GLOWSTONE',15,MINT)
+		else:
+			var color = GOLD if game.charge>5 else RED
+			text_at(22,26,'LIGHT   '+('ON' if game.light_on else 'OFF'),15,color)
+			for i in 24:
+				draw_rect(Rect2(124+i*7,14,5,13),color if i<game.charge else Color('443c2a'))
 		meter(324,'HP  %03d' % ceili(suit.health),suit.health,RED if suit.health<40 or suit.bleeding>0 else PAPER)
 		meter(539,'STAMINA',suit.stamina,GOLD if suit.exhausted else MINT)
 		var stance = 'CROUCH' if suit.crouching else 'SPRINT' if suit.sprinting else 'EXHAUSTED' if suit.exhausted else ''
@@ -117,32 +132,41 @@ func _draw():
 		if game.elapsed < game.pickup_until and game.salvage_progress == 0:
 			status = game.feedback
 		elif game.nearby_wreck != game.NO_TARGET:
-			var wreck = game.WRECKS[game.world.props[game.nearby_wreck]]
-			var action = 'Hold E to salvage'
+			var source = game.resources[game.world.props[game.nearby_wreck]]
+			var action = 'Hold E to gather' if game.stone_age else 'Hold E to salvage'
 			if game.salvage_progress > 0:
-				action = 'Dismantling %d%%' % int(100*game.salvage_progress/game.SALVAGE_TIME)
+				action = ('Gathering' if game.stone_age else 'Dismantling')+' %d%%' % int(100*game.salvage_progress/game.SALVAGE_TIME)
+			if game.needs_pick:
+				action = 'Requires stone pick   /   C with 2 stone'
 			if game.pack_full:
 				action = 'No room  /  Tab for pack'
-			status = '%s   /   %s   /   %s' % [wreck.label,action,Inventory.describe(wreck.loot)]
+			status = '%s   /   %s   /   %s' % [source.label,action,Inventory.describe(source.loot)]
+		elif game.stone_age:
+			if game.salvaged.is_empty():
+				status = 'Walk two tiles west. Hold E at the loose stones.'
+			elif game.inventory.has_item('stone') and not game.inventory.has_item('pick'):
+				status = 'C   /   Knap two stones into a hand pick.'
+			elif game.inventory.has_item('pick') and game.salvaged.size() == 1:
+				status = 'Look for blue crystals three tiles east of your starting point.'
 		elif game.salvaged.is_empty() and game.elapsed < 18 and not game.legacy_map:
 			status = 'First salvage: wreckage two tiles west of landing.'
 		if not status.is_empty():
 			draw_rect(Rect2(170,579,812,42),Color('100f0de6'))
 			text_at(0,606,status,16,MINT,1152)
-		if game.charge == 0:
+		if not game.stone_age and game.charge == 0:
 			text_at(0,639,'BATTERY EMPTY   /   Find a yellow cell',16,GOLD,1152)
 		return
 
 	draw_rect(Rect2(0,0,1152,648),Color(0,0,0,.48))
 	draw_rect(Rect2(242,112,668,424),Color('12120ff5'))
 	draw_rect(Rect2(242,112,668,3),GOLD)
-	text_at(0,157,'FIELD ENGINEER     /     SECTOR  %08X' % game.world.world_seed,16,GOLD,1152)
+	text_at(0,157,('STONE AGE' if game.stone_age else 'FIELD ENGINEER')+'     /     WORLD  %08X' % game.world.world_seed,16,GOLD,1152)
 	if game.state == game.TITLE:
 		text_at(0,225,'XENOGENESIS',52,PAPER,1152)
-		text_at(0,269,'WASD  move     /     Arrows  aim     /     F  light',17,PAPER,1152)
-		text_at(0,301,'Shift  sprint     /     Ctrl  crouch     /     Hold E  salvage     /     Tab  pack',17,PAPER,1152)
-		text_at(0,350,'You are the last human on this planet. The grid is down.',18,PAPER,1152)
-		text_at(0,381,'Strip the ruins for scrap. Save your batteries for nightfall.',17,PAPER,1152)
+		text_at(0,269,'WASD  move     /     Hold E  gather     /     C  knap stone pick',17,PAPER,1152)
+		text_at(0,301,'Shift  sprint     /     Ctrl  crouch     /     Tab  belongings',17,PAPER,1152)
+		text_at(0,350,'You are alone on a planet of dust and stone.',18,PAPER,1152)
+		text_at(0,381,'Start with bare hands. Find a source of light before dark.',17,PAPER,1152)
 		if game.save_available:
 			text_at(0,434,'[ C ]    CONTINUE EXPEDITION',19,MINT,1152)
 		text_at(0,475,'[ SPACE ]    NEW EXPEDITION',19,GOLD,1152)

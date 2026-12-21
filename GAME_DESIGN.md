@@ -1,18 +1,18 @@
-# Xenogenesis — the last engineer
+# Xenogenesis — starting from stone
 
-The last human on the planet is a field engineer. The suit still works. The grid does not. No one answers the radio. The first question is simple: what can you recover before sunset?
+The last human on a barren planet begins with no equipment. The first engineering problem is finding light before the sun sets.
 
 ## Playable direction
 
-- A continuous, seeded, finite world. Cross open mineral basins and broken industrial sites without loading screens or combat gates.
-- No wildlife, vegetation, hostile creatures or other people in this build. Isolation comes from distance, silence and the scale of the abandoned infrastructure.
-- Daylight is the best time to explore. Dusk gives warning; at night, navigate by flashlight and the grid coordinates on your suit.
-- The old infrastructure is beyond repair. Dismantle solar banks, hatches and survey signs for metal, wire, electronics, glass and polymer. Limited pack space and weight make the return trip matter. Leave material caches in the world for later trips. The expedition remembers pack layout, caches, stripped sites and local clock. Only loose cells replenish flashlight power.
+- Explore a continuous, seeded world of shale, dust and exposed minerals. No wildlife, vegetation, other people or functioning infrastructure.
+- Collect loose stones by hand. Knap a stone pick and use it to chip glowstone from blue outcrops. A carried fragment provides limited light after sunset; rock walls block it.
+- Tools must be carried to work. Limited slots and weight make ground caches useful. Saves preserve harvested sites, belongings, caches and local time.
+- Earlier industrial expeditions retain their original rules. New worlds have no manufactured loot to bypass the first tools.
 
 ## Art and sound
 
-Use original top-down artwork. Contrast iron dust, fractured shale and cold mineral formations with legible industrial geometry. Keep equipment recognizable by its silhouette, exposed wiring and fractured panels. Use wind, footsteps and simple instrument feedback rather than creature calls or a constant alarm.
+Use original top-down artwork. Distinguish pale rounded stones from angular blue mineral formations. Use wind and footsteps to emphasize isolation.
 
 ## Future direction
 
-Build outward from practical engineering problems: building new machines from recovered materials, transporting power and establishing a dependable home. The player should be able to tell what changed because of their work. Let the history of the failed settlement emerge from what remains.
+Build from raw materials toward shelter, metallurgy, machines and power. Each new tool should let the player do something previously out of reach.

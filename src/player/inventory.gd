@@ -4,6 +4,9 @@ const COLUMNS = 5
 const ROWS = 3
 const LIMIT = 24000 # grams
 const ITEMS = {
+	'stone': {'label':'Loose stone','short':'stone','grams':600,'stack':8,'note':'Two stones make a hand pick.'},
+	'pick': {'label':'Stone pick','short':'pick','grams':850,'stack':1,'note':'Chips blue mineral outcrops.'},
+	'glowstone': {'label':'Glowstone','short':'glowstone','grams':250,'stack':8,'note':'Casts a faint light at night.'},
 	'metal': {'label':'Metal scrap','short':'metal','grams':500,'stack':10,'note':'Bent sheet and steel offcuts.'},
 	'wire': {'label':'Copper wire','short':'wire','grams':100,'stack':12,'note':'Conductive copper winding.'},
 	'board': {'label':'Electronics','short':'board','grams':150,'stack':6,'note':'Boards with salvageable chips.'},
@@ -61,6 +64,34 @@ func add(bundle: Dictionary, preview := false) -> bool:
 	if not preview:
 		slots = result
 	return true
+
+func has_item(id: String) -> bool:
+	for item in slots:
+		if item.get('id') == id:
+			return true
+	return false
+
+func knap_pick() -> String:
+	var remaining = 2
+	var result = slots.duplicate(true)
+	for i in result.size():
+		if result[i].get('id') != 'stone':
+			continue
+		var used = mini(remaining,result[i].qty)
+		result[i].qty -= used
+		remaining -= used
+		if result[i].qty == 0:
+			result[i] = {}
+		if remaining == 0:
+			break
+	if remaining > 0:
+		return 'Gather two loose stones first.'
+	var index = result.find({})
+	if index < 0:
+		return 'Free a slot for the stone pick.'
+	result[index] = {'id':'pick','qty':1}
+	slots = result
+	return 'Stone pick made. Hold E at a blue outcrop.'
 
 func move_stack(source: int, target: int):
 	var item = slots[source]

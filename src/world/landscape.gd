@@ -108,6 +108,11 @@ func outcrop(crystal: bool):
 	for i in 6:
 		var p = spot()*.66
 		var tip = p+Vector2(rng.randi_range(-6,6),-rng.randf_range(7,21) if crystal else -6)
+		if not crystal and owner.stone_age:
+			mark(p+Vector2(2,3),8,INK)
+			mark(p,7,Color('77685e'))
+			mark(p-Vector2(2,2),4,Color('c5b49c'))
+			continue
 		var side = Vector2(5,0)
 		draw_line(p,p+Vector2(8,3),Color('251f2499'),7)
 		draw_colored_polygon(PackedVector2Array([p-side,tip,p+side]),Color('345366') if crystal else Color('493b39'))
