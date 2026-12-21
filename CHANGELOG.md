@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-alpha — Last Engineer
+
+- Replace active predators, plant life and creature audio with a solitary field engineer, shale, mineral formations and wind.
+- Expand new expeditions to 256 × 256 tiles and add daylight, twilight, night and a local clock.
+- Restore damaged solar banks with E and use them to recharge the flashlight. Repairs persist in version 3 saves.
+- Load older expeditions using their original terrain layout, without combat state.
+
 ## 0.2.0-alpha — Foundation
 
 - Move Stalker behavior, animation and perception out of the level controller into a separate actor. Each creature owns its navigation cache.

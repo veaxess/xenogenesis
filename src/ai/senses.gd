@@ -1,7 +1,7 @@
 extends RefCounted
 
 const World = preload('res://src/world/world.gd')
-const STEP_RADIUS = {World.GRASS: 150.0, World.SOIL: 190.0, World.CONCRETE: 235.0, World.CERAMIC: 310.0}
+const STEP_RADIUS = {World.SHALE: 150.0, World.SOIL: 190.0, World.CONCRETE: 235.0, World.CERAMIC: 310.0}
 
 var confidence := 0.0
 var confirmed := false

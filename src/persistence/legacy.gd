@@ -1,15 +1,15 @@
 extends RefCounted
 
-# Version 1 kept the Stalker's simulation fields directly on the level.
-static func upgrade_v1(data: Dictionary):
-	if not data.get('level') is Dictionary:
+# Both early formats used the smaller terrain generator. Discard creature state
+# and resolve old combat wounds so a returning engineer cannot bleed out.
+static func upgrade_expedition(data: Dictionary):
+	if not data.get('level') is Dictionary or not data.get('explorer') is Dictionary:
 		return
-	var level: Dictionary = data.level
-	var actor = {'position': level.get('stalker'), 'facing': level.get('stalker_angle')}
-	for field in ['behavior','phase_left','destination','flank','exposure','pursuit','lunge_dir','scan_left']:
-		actor[field] = level.get(field)
-	data.stalker = actor
-	data.version = 2
+	data.level.legacy_map = true
+	data.level.repaired = {}
+	for field in ['bleeding','limp','protection']:
+		data.explorer[field] = 0.0
+	data.version = 3
 
 # Changing the project name also changes Godot's default user:// directory.
 static func import_legacy_saves(current := OS.get_user_data_dir()):

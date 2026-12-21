@@ -21,13 +21,13 @@ func _draw():
 	if not world:
 		return
 	var nearby = []
-	for y in range(focus.y-5,focus.y+6):
-		for x in range(focus.x-8,focus.x+9):
+	for y in range(focus.y-7,focus.y+8):
+		for x in range(focus.x-11,focus.x+12):
 			var id = Vector2i(x,y)
 			nearby.append(id)
 			draw_set_transform(world.center(id))
-			draw_rect(SLAB,INK if world.solid(id) else Color('63553f'))
-	# Scatter beyond tile edges so grass and scree blend across the grid.
+			draw_rect(SLAB,Color('36363d') if world.solid(id) else Color('886654'))
+	# Scatter beyond tile edges so dust and scree blend across the grid.
 	for id in nearby:
 		rng.seed = world.world_seed ^ (world.index(id)*7919)
 		draw_set_transform(world.center(id))
@@ -43,9 +43,9 @@ func _draw():
 		rng.seed = world.world_seed ^ world.index(id)
 		draw_set_transform(world.center(id))
 		match world.props[id]:
-			World.FERNS: fern(Vector2.ZERO,1.0)
-			World.SPORES: seed_pods()
-			World.RELAY: relay()
+			World.SCREE: outcrop(false)
+			World.CRYSTALS: outcrop(true)
+			World.RELAY: relay(owner.repaired.has(id))
 			World.HATCH: hatch()
 			World.SURVEY_SIGN: signpost()
 	draw_set_transform(Vector2.ZERO)
@@ -54,68 +54,47 @@ func spot() -> Vector2:
 	return Vector2(rng.randi_range(-HALF,HALF),rng.randi_range(-HALF,HALF))
 
 func wilderness(kind: int):
-	var grassy = kind == World.GRASS
-	for i in 15:
-		var shade = Color('4759348c') if grassy else Color('96745268')
-		draw_circle(spot(),rng.randf_range(4,15),shade.darkened(rng.randf()*.35),true,-1,false)
-	for i in (16 if grassy else 4):
+	var shale = kind == World.SHALE
+	for i in 13:
+		var shade = Color('666374b0') if shale else Color('b8754b99')
+		draw_circle(spot(),rng.randf_range(6,17),shade.darkened(rng.randf()*.3),true,-1,false)
+	for i in (12 if shale else 6):
 		var p = spot()
-		var color = Color('78833f').lerp(Color('b8a85e'),rng.randf())
-		for j in 3:
-			var tip = p+Vector2(j*4-2,-rng.randi_range(3,10))
-			draw_line(p,tip,Color('303823'),2)
-			draw_line(p,tip+Vector2.RIGHT,color,1)
-	for i in (4 if grassy else 11):
-		var p = spot()
-		var r = rng.randf_range(.7,2.7)
-		draw_circle(p,r,Color('382d26'))
-		draw_circle(p-Vector2.ONE,r*.7,Color('a49874'))
-	if rng.randf()<.16:
-		var branch = spot()*.6
-		for i in 5:
-			var tip = branch+Vector2(rng.randi_range(-4,6),-5)
-			draw_line(branch,tip,Color('39281e'),3)
-			draw_line(tip,tip+spot()*.35,Color('473529'),1)
-			branch = tip
+		var r = rng.randf_range(.6,2.7)
+		draw_circle(p+Vector2(1,1),r,Color('372e2a'))
+		draw_circle(p,r*.8,Color('b4a79c') if shale else Color('c99468'))
+	if rng.randf()<.18:
+		var p = spot()*.5
+		for i in 4:
+			var q = p+Vector2(rng.randi_range(-4,4),-6)
+			draw_line(p,q,Color('442e28'),1.6)
+			p = q
 
 func cliff(id: Vector2i):
+	var base = Color('464047')
+	for i in 8:
+		draw_circle(spot()*.85,rng.randf_range(5,13),base.darkened(rng.randf()*.3))
 	for step in World.STEPS:
 		if world.solid(id+step):
 			continue
-		var edge = Vector2(step)*22
-		var along = Vector2(step).orthogonal()
+		var edge = Vector2(step)*18
+		var side = Vector2(step).orthogonal()
 		for i in 5:
-			var p = edge*.69 + along*(i-2)*10
-			var r = rng.randf_range(8,14)
-			draw_circle(p,r+2,Color('141715'))
-			draw_circle(p,r,Color('4c4c43'))
-			draw_circle(p+edge*.18,r*.66,Color('766e59'))
-			for j in 4:
-				draw_circle(p+spot()*.4,rng.randf_range(1,4),Color('3c492e'))
-		if rng.randf()<.45:
-			fern(edge,.65)
+			var p = edge+side*(i-2)*10
+			var r = rng.randf_range(7,11)
+			draw_circle(p,r+2,INK)
+			draw_circle(p,r,Color('5f5353'))
+			draw_circle(p-Vector2(2,3),r*.73,Color('918077'))
+			draw_line(p-side*r*.6,p+side*r*.6,Color('574943'),1.4)
 
-func fern(p: Vector2, scale_factor: float):
-	for i in 7:
-		var ray = Vector2.from_angle(i*TAU/7+rng.randf()*.3)*rng.randf_range(16,26)*scale_factor
-		var side = ray.orthogonal()*.22
-		draw_line(p,p+ray,Color('303e25'),2)
-		for j in 4:
-			var root = p+ray*(.15+j*.19)
-			for s in [-1,1]:
-				var tip = root+ray*.23+side*s*(1-j*.16)
-				draw_line(root,tip,Color('243d27'),4)
-				draw_line(root,tip,Color('76964e'),2)
-
-func seed_pods():
-	fern(Vector2(3,8),.82)
+func outcrop(crystal: bool):
 	for i in 6:
-		var bulb = spot()*.68-Vector2(0,6)
-		draw_line(Vector2(0,12),bulb,Color('9d9270'),1.6)
-		draw_circle(bulb,5,Color('292335'))
-		draw_circle(bulb,3.8,Color('895471'))
-		draw_arc(bulb,3,-PI,0,8,Color('ecaaa3'),1.7)
-		draw_circle(bulb,1.3,Color('a5efd2'))
+		var p = spot()*.66
+		var tip = p+Vector2(rng.randi_range(-6,6),-rng.randf_range(7,21) if crystal else -6)
+		var side = Vector2(5,0)
+		draw_line(p,p+Vector2(8,3),Color('251f2499'),7)
+		draw_colored_polygon(PackedVector2Array([p-side,tip,p+side]),Color('345366') if crystal else Color('493b39'))
+		draw_colored_polygon(PackedVector2Array([p-side,tip,p]),Color('92c2c7') if crystal else Color('978072'))
 
 func foundation(id: Vector2i):
 	var ceramic = world.ground(id)==World.CERAMIC
@@ -138,9 +117,9 @@ func foundation(id: Vector2i):
 			var axis = Vector2(step).orthogonal()*24
 			draw_line(edge-axis,edge+axis,INK,5)
 			draw_line(edge-axis,edge+axis,Color('cf9949'),2)
-			fern(edge,.52)
+			draw_line(edge-axis*.8,edge-axis*.45,RUST,5)
 
-func relay():
+func relay(online: bool):
 	var cable = PackedVector2Array([Vector2(-45,16),Vector2(-28,2),Vector2(-20,11),Vector2(-10,8)])
 	draw_polyline(cable,INK,3)
 	draw_rect(Rect2(-19,-20,38,40),INK)
@@ -152,7 +131,11 @@ func relay():
 		draw_line(Vector2(-14,y),Vector2(14,y),Color('70969b'))
 	for x in [-11,-6,-1,4]:
 		draw_rect(Rect2(x,9,3,6),INK)
-	fern(Vector2(16,13),.64)
+	draw_rect(Rect2(10,9,6,6),Color('64fbd1') if online else Color('ff6435'))
+	if not online:
+		draw_polyline(PackedVector2Array([Vector2(7,-15),Vector2(0,-7),Vector2(4,-6),Vector2(-6,5)]),INK,2)
+	else:
+		draw_line(Vector2(-19,-12),Vector2(-19,12),Color('64fbd1'),3)
 
 func hatch():
 	draw_rect(Rect2(-21,-21,42,42),INK)
@@ -171,4 +154,4 @@ func signpost():
 	draw_rect(Rect2(-24,-15,48,24),INK)
 	draw_rect(Rect2(-22,-13,44,20),Color('c39c5d'))
 	draw_string(ThemeDB.fallback_font,Vector2(-18,1),'SITE 07',HORIZONTAL_ALIGNMENT_LEFT,-1,10,INK)
-	fern(Vector2(-10,15),.53)
+	draw_line(Vector2(-15,-14),Vector2(-9,-6),RUST,3)

@@ -1,8 +1,8 @@
 # Xenogenesis
 
-Single-player, top-down 2D survival horror on an alien planet. Explore the remains of a human expedition, conserve flashlight power and learn how a light-sensitive predator hunts.
+You are the last human on a barren planet, a field engineer with a working suit and a failed power network. Cross shale basins and ruined survey sites, repair solar banks and plan your route home before dark.
 
-**0.2.0-alpha** is a playable survival prototype. Construction, electrical networks and industrial automation are [planned](ROADMAP.md), not yet playable.
+**0.3.0-alpha** is a single-player exploration prototype. New expeditions span a connected 256 × 256 tile world with no creatures or vegetation. A full day lasts six real minutes, starting at 08:00.
 
 ## Run
 
@@ -14,13 +14,13 @@ Use **Godot 4.8 stable**, standard edition, with the Compatibility renderer. Imp
 | WASD / arrows | Move / aim independently |
 | F | Toggle flashlight |
 | Shift / Ctrl | Hold to sprint / crouch |
-| E | Hold while stationary to patch a wound |
+| E | Hold still for two seconds near a broken solar bank to restore it |
 | Esc | Pause or resume |
 | Enter while paused | Save and return to title, replacing the previous manual save |
 
-Hold the beam on the Stalker to drive it back. If its frill opens and flashes orange, sidestep. Yellow cells restore flashlight power.
+The first solar bank is two tiles west of the starting point. Restored banks recharge your flashlight while you stand nearby, even at night. Yellow cells restore seven seconds of power. Grid coordinates are relative to the landing site.
 
-The single manual save and survival record live in Godot's `user://` directory. On first launch, missing `expedition.save` and `scores.cfg` files are copied from the sibling `Lights Out` directory if available. Existing Xenogenesis files are never intentionally replaced by migration. Death does not erase the manual save. Version 0.2 loads 0.1 expeditions in memory. Saving again writes the new format, so keep a copy if you plan to return to 0.1.
+The single manual save and survival record live in Godot's `user://` directory. On first launch, missing `expedition.save` and `scores.cfg` files are copied from the sibling `Lights Out` directory if available. Existing Xenogenesis files are never intentionally replaced by migration. Death does not erase the manual save. Older saves keep their 128 × 128 layout, player position and collected cells, without creatures or combat wounds. Saving again writes version 3. Back up your save before overwriting it if you plan to return to an older build.
 
 ## Development
 

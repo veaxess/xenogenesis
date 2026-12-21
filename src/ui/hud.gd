@@ -26,26 +26,36 @@ func _draw():
 		meter(539,'STAMINA',suit.stamina,GOLD if suit.exhausted else MINT)
 		var stance = 'CROUCH' if suit.crouching else 'SPRINT' if suit.sprinting else 'EXHAUSTED' if suit.exhausted else ''
 		text_at(760,26,stance,14,MINT)
-		text_at(902,26,'TIME   %04ds      ESC   PAUSE' % game.elapsed,15)
-		if suit.patch>0:
-			text_at(0,608,'SEALING WOUND   %d%%' % int(100*suit.patch/suit.PATCH_TIME),16,MINT,1152)
-		elif suit.bleeding>0 or suit.limp>0:
-			var injury = 'BLEEDING' if suit.bleeding>0 else 'LIMPING'
-			text_at(0,608,injury+'   /   Stand still and hold E to patch',16,RED,1152)
+		var minutes = floori(game.local_hours()*60)
+		text_at(874,26,'DAY %02d    %02d:%02d     ESC  PAUSE' % [1+minutes/1440,(minutes/60)%24,minutes%60],15)
+		var tile = game.world.tile(game.player)-game.world.start_tile
+		draw_rect(Rect2(12,50,192,27),Color('100f0dcf'))
+		text_at(22,69,'GRID  %+04d  %+04d   /   %02d PWR' % [tile.x,tile.y,game.repaired.size()],13,PAPER)
+		if game.nearby_station != game.NO_STATION:
+			var status = 'SOLAR BANK OFFLINE    /    Hold E to repair'
+			if game.repaired.has(game.nearby_station):
+				status = 'SOLAR BANK ONLINE    /    '+('Charged' if game.charge >= game.CAPACITY else 'Charging flashlight')
+			elif game.repair_progress > 0:
+				status = 'RECONNECTING    %d%%' % int(100*game.repair_progress/game.REPAIR_TIME)
+			draw_rect(Rect2(364,579,424,42),Color('100f0de6'))
+			text_at(0,606,status,16,MINT,1152)
+		elif game.repaired.is_empty() and game.elapsed < 18 and not game.legacy_map:
+			draw_rect(Rect2(342,579,468,42),Color('100f0de6'))
+			text_at(0,606,'First repair: solar bank two tiles west of landing.',16,GOLD,1152)
 		if game.charge == 0:
-			text_at(0,639,'BATTERY EMPTY   /   Find a yellow cell',16,GOLD,1152)
+			text_at(0,639,'BATTERY EMPTY   /   Find a yellow cell or solar bank',16,GOLD,1152)
 		return
 
 	draw_rect(Rect2(0,0,1152,648),Color(0,0,0,.48))
 	draw_rect(Rect2(242,112,668,424),Color('12120ff5'))
 	draw_rect(Rect2(242,112,668,3),GOLD)
-	text_at(0,157,'THE NOWHERE     /     SEED  %08X' % game.world.world_seed,16,GOLD,1152)
+	text_at(0,157,'FIELD ENGINEER     /     SECTOR  %08X' % game.world.world_seed,16,GOLD,1152)
 	if game.state == game.TITLE:
 		text_at(0,225,'XENOGENESIS',52,PAPER,1152)
 		text_at(0,269,'WASD  move     /     Arrows  aim     /     F  light',17,PAPER,1152)
-		text_at(0,301,'Shift  sprint     /     Ctrl  crouch     /     Hold E  patch while still',17,PAPER,1152)
-		text_at(0,350,'Drive it back with light. If it braces, sidestep.',18,PAPER,1152)
-		text_at(0,381,'Yellow cells restore %d seconds of power.' % game.CELL_POWER,17,PAPER,1152)
+		text_at(0,301,'Shift  sprint     /     Ctrl  crouch     /     Hold E  repair',17,PAPER,1152)
+		text_at(0,350,'You are the last human on this planet. The grid is down.',18,PAPER,1152)
+		text_at(0,381,'Restore solar banks before nightfall. Find out what still works.',17,PAPER,1152)
 		if game.save_available:
 			text_at(0,434,'[ C ]    CONTINUE EXPEDITION',19,MINT,1152)
 		text_at(0,475,'[ SPACE ]    NEW EXPEDITION',19,GOLD,1152)

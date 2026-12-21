@@ -16,15 +16,19 @@ var save_message := ''
 var state = TITLE
 var player: Vector2
 var aim := Vector2.LEFT
-@onready var stalker = $Stalker
+const DAY_SECONDS = 360.0
+const REPAIR_TIME = 2.0
+const NO_STATION = Vector2i(-1,-1)
+var legacy_map := false
+var repaired := {}
+var nearby_station := NO_STATION
+var repair_progress := 0.0
 var cells: Array[Vector2] = []
 var charge := CAPACITY
-var light_on := true
+var light_on := false
 var elapsed := 0.0
 var best := 0
-const Director = preload("res://src/ai/director.gd")
-var director: Director
-var danger := 0.0
+
 var depleted := {}
 @onready var camera: Camera2D = $Camera2D
 @onready var night = $Screen/Night.material
@@ -39,16 +43,25 @@ func _ready():
 	save_available = FileAccess.file_exists(Expedition.PATH)
 	setup_world(randi())
 
+func local_hours() -> float:
+	return 8.0+24.0*elapsed/DAY_SECONDS
+
+func solar_height() -> float:
+	return -cos(TAU*local_hours()/24.0)
+
+func daylight() -> float:
+	return smoothstep(-.2,.3,solar_height())
+
 func setup_world(world_seed: int):
-	world = World.new(world_seed)
+	world = World.new(world_seed,legacy_map)
 	$Landscape.focus = Vector2i(-1,-1)
-	player = world.center(World.START)
-	director = Director.new()
-	stalker.setup(world,director,explorer,world.stalker_spawn(player),director.suggest(world,player))
+	player = world.center(world.start_tile)
+	nearby_station = NO_STATION
+	repair_progress = 0.0
 	cells = world.batteries.duplicate()
 	$Landscape.world = world
 	$Landscape.follow(player)
-	var mask = Image.create_from_data(World.SIZE,World.SIZE,false,Image.FORMAT_R8,world.walls)
+	var mask = Image.create_from_data(world.extent,world.extent,false,Image.FORMAT_R8,world.walls)
 	night.set_shader_parameter('walls',ImageTexture.create_from_image(mask))
 	night.set_shader_parameter('tile_size',float(World.TILE))
 	night.set_shader_parameter('reach',REACH)
@@ -89,8 +102,7 @@ func _process(_delta):
 	explorer.rotation = aim.angle()
 	explorer.light_on = light_on
 	explorer.queue_redraw()
-	stalker.elapsed = elapsed
-	stalker.queue_redraw()
+
 	camera.position = player
 	camera.force_update_scroll()
 	night.set_shader_parameter('view_size',get_viewport_rect().size / camera.zoom)
@@ -98,7 +110,14 @@ func _process(_delta):
 	night.set_shader_parameter('origin',player)
 	night.set_shader_parameter('aim',aim)
 	night.set_shader_parameter('power',1.0 if light_on else 0.0)
-	night.set_shader_parameter('fear',danger)
+	night.set_shader_parameter('solar_height',solar_height())
+	night.set_shader_parameter('daylight',daylight())
+	var nearest = Vector2(-1000,-1000)
+	for id in repaired:
+		var bank = world.center(id)
+		if player.distance_squared_to(bank) < player.distance_squared_to(nearest):
+			nearest = bank
+	night.set_shader_parameter('bank',nearest)
 
 	queue_redraw()
 	$Screen/HUD.queue_redraw()
@@ -123,15 +142,13 @@ func _physics_process(dt):
 		if world.walkable(player+step,14):
 			player += step
 	var distance = player.distance_to(previous_player)
-	explorer.tick(dt,distance,Input.is_physical_key_pressed(KEY_E))
+	explorer.tick(dt,distance,false)
 	if explorer.health <= 0:
 		finish_run()
 		return
-	var footstep = -1
-	if player != previous_player:
+	if distance > 0:
 		var ground = world.ground(world.tile(player))
-		if sound.update_steps(distance,ground,explorer.noise()):
-			footstep = ground
+		sound.update_steps(distance,ground,explorer.noise())
 	if light_on:
 		charge = maxf(0,charge-dt)
 		light_on = charge > 0
@@ -148,10 +165,36 @@ func _physics_process(dt):
 		if elapsed >= depleted[cell] and player.distance_to(cell)>REACH+24:
 			cells.append(cell)
 			depleted.erase(cell)
-	var previous = stalker.position
-	var old_behavior = stalker.behavior
-	chase(dt,player-previous_player,footstep)
-	sound.update_stalker(dt,self,previous,old_behavior)
+	service_station(dt, distance == 0 and Input.is_physical_key_pressed(KEY_E))
+
+func service_station(dt: float, working: bool):
+	var here = world.tile(player)
+	var closest = NO_STATION
+	var reach = 74.0
+	for y in range(-2,3):
+		for x in range(-2,3):
+			var id = here+Vector2i(x,y)
+			if world.props.get(id,-1) != World.RELAY:
+				continue
+			var point = world.center(id)
+			var distance = player.distance_to(point)
+			if distance < reach and world.clear_path(player,point):
+				closest = id
+				reach = distance
+	if closest != nearby_station or not working:
+		repair_progress = 0
+	nearby_station = closest
+	if closest == NO_STATION:
+		return
+	if repaired.has(closest):
+		charge = minf(CAPACITY,charge+dt*8.0)
+	elif working:
+		repair_progress += dt
+		if repair_progress >= REPAIR_TIME:
+			repaired[closest] = true
+			repair_progress = 0
+			$Landscape.queue_redraw()
+			sound.play()
 
 func finish_run():
 	state = DEAD
@@ -160,21 +203,11 @@ func finish_run():
 	save.set_value('score','best',best)
 	save.save('user://scores.cfg')
 
-func chase(dt, player_step := Vector2.ZERO, footstep := -1):
-	var distance = player.distance_to(stalker.position)
-	danger = clampf(1-distance/320,0,1)
-	var clear = distance < 490 and world.clear_path(player,stalker.position)
-	var lit = light_on and distance < REACH and clear and aim.dot(player.direction_to(stalker.position))>CUTOFF
-	director.tick(dt,distance,lit or (clear and distance < 138))
-	stalker.elapsed = elapsed
-	stalker.tick(dt,player,player_step,footstep,light_on,lit,clear)
-	if explorer.health <= 0:
-		finish_run()
 
 func _draw():
 	# Draw world markers before the darkness pass so they cannot reveal hidden objects.
 	for p in cells:
-		if player.distance_to(p)>REACH+24:
+		if player.distance_to(p)>620:
 			continue
 		draw_circle(p,18+sin(elapsed*4)*2,Color(1,.76,.25,.12))
 		draw_rect(Rect2(p-Vector2(6,10),Vector2(12,20)),Color('241c14'))

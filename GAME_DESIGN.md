@@ -1,20 +1,18 @@
-# Xenogenesis — design direction
+# Xenogenesis — the last engineer
 
-A single-player industrial survival horror sandbox. Humans came to extract resources. Their sites are still here. The player has to decide how much machinery to restart without knowing what disturbed the first expedition.
+The last human on the planet is a field engineer. The suit still works. The grid does not. No one answers the radio. The first question is simple: what can you get running before sunset?
 
-## Playable foundation
+## Playable direction
 
-- A finite, seeded planet with connected paths. Roughly 90% of walkable ground is wilderness and 10% is abandoned human infrastructure.
-- Darkness hides threats and resources. Light protects against the Stalker but gives away the explorer's presence. Footstep detection depends on terrain, speed and cover.
-- The Stalker searches remembered locations. The director may guide patrols to an area but must not grant confirmed sightings. A retreat is physical, not a despawn. Aggressive pursuit can provoke a telegraphed lunge.
-- Injuries, exhaustion and the manual save make the expedition persistent. Survival time is a record, not a victory condition.
+- A continuous, seeded, finite world. Cross open mineral basins and broken industrial sites without loading screens or combat gates.
+- No wildlife, vegetation, hostile creatures or other people in this build. Isolation comes from distance, silence and the scale of the abandoned infrastructure.
+- Daylight is the best time to explore. Dusk gives warning; at night, navigate by flashlight and the grid coordinates on your suit.
+- Restore a damaged solar bank with the suit's repair tools. Its reserve can recharge the flashlight through the night. Restored stations and the local clock persist with the expedition.
 
 ## Art and sound
 
-Use original top-down artwork with the oppressive darkness, worn surfaces and restrained color associated with Darkwood. Wild terrain should have irregular edges, layered vegetation and organic silhouettes. Human machinery should be a little cleaner: clear geometry, consistent scale, visible connections and distinct operating states. Reserve saturated accents for information the player needs. A damaged machine should still be readable in a narrow beam.
+Use original top-down artwork. Contrast iron dust, fractured shale and cold mineral formations with legible industrial geometry. Keep equipment recognizable by its silhouette, exposed wiring and status lights. Use wind, footsteps and simple instrument feedback rather than creature calls or a constant alarm.
 
-An alien communicates with its posture, anatomy and spatial sound rather than a detection gauge. Let silence and mechanical rhythms carry tension. Avoid constant noise overlays.
+## Future direction
 
-## Long-term direction
-
-Industrial systems should create survival decisions: power buys safety, machines make noise, and an outage changes which routes are safe. Make human engineering understandable while leaving the planet's deeper biology uncertain. Reveal the previous expedition through equipment and evidence rather than a single definitive explanation. Keep the setting and species original.
+Build outward from practical engineering problems: recovering damaged systems, transporting power and establishing a dependable home. The player should be able to tell what changed because of their work. Let the history of the failed settlement emerge from what remains.

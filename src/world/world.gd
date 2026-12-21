@@ -1,12 +1,15 @@
 extends RefCounted
 
-const SIZE = 128
+const SIZE = 256
+const LEGACY_SIZE = 128
+var extent: int
+var start_tile: Vector2i
 const TILE = 48
 const SECTOR = 16
-const START = Vector2i(64,64)
+const START = Vector2i(SIZE / 2,SIZE / 2)
 const STEPS = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
-enum { CONCRETE, GRASS, CERAMIC, SOIL }
-enum { FERNS, SPORES, RELAY, HATCH, SURVEY_SIGN }
+enum { CONCRETE, SHALE, CERAMIC, SOIL }
+enum { SCREE, CRYSTALS, RELAY, HATCH, SURVEY_SIGN }
 const RUIN_SHARE = .10
 
 var world_seed: int
@@ -17,28 +20,30 @@ var props := {}
 var batteries: Array[Vector2] = []
 var grid := AStarGrid2D.new()
 
-func _init(value: int):
+func _init(value: int, legacy := false):
+	extent = LEGACY_SIZE if legacy else SIZE
+	start_tile = Vector2i(extent / 2,extent / 2)
 	world_seed = value
 	rng.seed = value
-	walls.resize(SIZE*SIZE)
+	walls.resize(extent*extent)
 	walls.fill(255)
-	terrain.resize(SIZE*SIZE)
+	terrain.resize(extent*extent)
 	var noise = FastNoiseLite.new()
 	noise.seed = value
 	noise.frequency = .055
 	noise.fractal_octaves = 2
-	for y in SIZE:
-		for x in SIZE:
+	for y in extent:
+		for x in extent:
 			var n = noise.get_noise_2d(x,y)
-			terrain[y*SIZE+x] = GRASS if n < .07 else SOIL
+			terrain[y*extent+x] = SHALE if n < .07 else SOIL
 
 	var centers = {}
-	for y in range(0,SIZE,SECTOR):
-		for x in range(0,SIZE,SECTOR):
+	for y in range(0,extent,SECTOR):
+		for x in range(0,extent,SECTOR):
 			var sector = Vector2i(x,y)
 			var hub = sector + Vector2i(rng.randi_range(6,10),rng.randi_range(6,10))
 			centers[sector] = hub
-			clear_patch(hub,rng.randi_range(5,7))
+			clear_patch(hub,rng.randi_range(5,7) if legacy else rng.randi_range(8,11))
 			for i in 4:
 				var offset = Vector2i(rng.randi_range(-4,4),rng.randi_range(-4,4))
 				clear_patch(hub+offset,rng.randi_range(2,4))
@@ -52,31 +57,44 @@ func _init(value: int):
 			connect_rooms(centers[sector],centers[left])
 		if centers.has(up) and (not centers.has(left) or links > .24):
 			connect_rooms(centers[sector],centers[up])
-	connect_rooms(START,centers[START])
-	carve(START-Vector2i(4,3),START+Vector2i(4,3))
+	connect_rooms(start_tile,centers[start_tile])
+	carve(start_tile-Vector2i(4,3),start_tile+Vector2i(4,3))
+	if not legacy:
+		carve(start_tile-Vector2i(10,6),start_tile+Vector2i(10,6))
 	place_ruins(centers.values())
 	populate(centers)
 
-	grid.region = Rect2i(0,0,SIZE,SIZE)
+	if not legacy:
+		for y in range(-2,3):
+			for x in range(-5,1):
+				var id = start_tile+Vector2i(x,y)
+				terrain[index(id)] = CONCRETE
+				props.erase(id)
+		props[start_tile+Vector2i(-2,0)] = RELAY
+		props[start_tile+Vector2i(-4,-1)] = HATCH
+		props[start_tile+Vector2i(-4,1)] = SURVEY_SIGN
+
+func build_navigation():
+	grid.region = Rect2i(0,0,extent,extent)
 	grid.cell_size = Vector2.ONE*TILE
 	grid.offset = grid.cell_size*.5
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.update()
-	for y in SIZE:
-		for x in SIZE:
-			if walls[y*SIZE+x]:
+	for y in extent:
+		for x in extent:
+			if walls[y*extent+x]:
 				grid.set_point_solid(Vector2i(x,y))
 
 func index(id: Vector2i) -> int:
-	return id.y*SIZE+id.x
+	return id.y*extent+id.x
 
 func ground(id: Vector2i) -> int:
 	return terrain[index(id)]
 
 func solid(id: Vector2i) -> bool:
-	return id.x < 0 or id.y < 0 or id.x >= SIZE or id.y >= SIZE or walls[index(id)] != 0
+	return id.x < 0 or id.y < 0 or id.x >= extent or id.y >= extent or walls[index(id)] != 0
 
 func center(id: Vector2i) -> Vector2:
 	return (Vector2(id)+Vector2(.5,.5))*TILE
@@ -85,9 +103,9 @@ func tile(p: Vector2) -> Vector2i:
 	return Vector2i((p/TILE).floor())
 
 func carve(a: Vector2i, b: Vector2i):
-	for y in range(maxi(1,a.y),mini(SIZE-1,b.y+1)):
-		for x in range(maxi(1,a.x),mini(SIZE-1,b.x+1)):
-			walls[y*SIZE+x] = 0
+	for y in range(maxi(1,a.y),mini(extent-1,b.y+1)):
+		for x in range(maxi(1,a.x),mini(extent-1,b.x+1)):
+			walls[y*extent+x] = 0
 
 func clear_patch(hub: Vector2i, radius: int):
 	for y in range(-radius,radius+1):
@@ -110,7 +128,7 @@ func place_ruins(hubs: Array):
 	var remaining = roundi(walls.count(0)*RUIN_SHARE)
 	while remaining > 0 and not hubs.is_empty():
 		var hub: Vector2i = hubs.pop_at(rng.randi_range(0,hubs.size()-1))
-		if hub.distance_to(START)<10:
+		if hub.distance_to(start_tile)<10:
 			continue
 		props[hub] = RELAY
 		for radius in 5:
@@ -134,22 +152,22 @@ func populate(centers: Dictionary):
 	for sector in centers:
 		var hub: Vector2i = centers[sector]
 		if not props.has(hub):
-			props[hub] = SPORES
+			props[hub] = CRYSTALS
 		var choices: Array[Vector2i] = []
 		for y in SECTOR:
 			for x in SECTOR:
 				var id: Vector2i = sector + Vector2i(x,y)
-				if not solid(id) and id.distance_to(hub)>1.5 and id.distance_to(START)>3:
+				if not solid(id) and id.distance_to(hub)>1.5 and id.distance_to(start_tile)>3:
 					choices.append(id)
 		choices = choices.filter(func(id): return not props.has(id))
 		for i in 5:
 			var patch = choices.pop_at(rng.randi_range(0,choices.size()-1))
 			if not human(ground(patch)):
-				props[patch] = FERNS if i < 4 else SPORES
-		if sector != START:
+				props[patch] = SCREE if i < 4 else CRYSTALS
+		if sector != start_tile:
 			batteries.append(center(choices[rng.randi_range(0,choices.size()-1)]))
-	props[START+Vector2i.LEFT*3] = SPORES
-	batteries.append(center(START+Vector2i.RIGHT*3))
+	props[start_tile+Vector2i.LEFT*3] = CRYSTALS
+	batteries.append(center(start_tile+Vector2i.RIGHT*3))
 
 func walkable(p: Vector2, radius: float) -> bool:
 	for x in [-radius,radius]:

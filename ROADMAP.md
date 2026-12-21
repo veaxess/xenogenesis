@@ -1,12 +1,9 @@
 # Roadmap
 
-These are priorities, not release dates. Xenogenesis is single-player.
+Xenogenesis is a single-player, open-world engineering sandbox. These are priorities, not release dates.
 
-- **0.1 — Stranded:** playable exploration, Stalker, survival and manual saves.
-- **0.2 — Foundation:** independent Stalker actor, reusable navigation and senses, versioned save migration and Linux/Windows test jobs. Profile larger workloads before introducing native code.
-- **Scavenging:** limited inventory, salvage, crafting and searchable expedition sites.
-- **Shelter and power:** place structures, connect a generator to a light, and survive its first outage.
-- **Industrial ecology:** make operating machinery audible to wildlife before scaling to mining, conveyors and automated production.
-- **Ecosystem:** additional original species with contrasting senses and relationships.
+- **0.3 — Last Engineer:** a barren planet, open basins, day and night, and persistent solar bank repairs.
+- **Next exploration questions:** Can you find your way back after sunset? Which failed systems are worth restoring, and how should a repaired site change the surrounding area?
+- **Longer term:** salvage, electrical networks, shelter, production and automation. Start with a useful connection between two working machines before scaling up.
 
-Keep each step independently playable. A useful early milestone is a single powered worksite that changes how the player survives the night.
+Creature AI from the earlier horror prototype is dormant. No wildlife is planned for the current exploration loop.
